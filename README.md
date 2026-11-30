@@ -18,7 +18,7 @@
 - 純 HTML5 + CSS3 + Vanilla JavaScript，無建置步驟
 - 站內切頁採 SPA（`js/spa-router.js`），全站共用頂部 Dock 式導覽列（`js/topbar.js`）
 - Pannellum 360° 環景（本機版 `assets/pannellum/`）
-- Google Maps（基地位置頁）
+- Google Maps 向量 3D 地圖＋three.js 建案模型（基地位置頁，模型見 `assets/models/README.md`）
 - Canvas 粒子特效（螢火蟲、飛鳥、游標花瓣）
 - 平面圖列印：固定 A3 實體尺寸畫布
 - 不使用 Service Worker / 離線快取；更新依 HTTP 快取（Cloudflare 上 HTML/JS/CSS 每次確認、圖片快取 1 天）
@@ -74,11 +74,14 @@ LAMOUR-Digital-Display-Board/
 │   ├── spa-router.js     # 站內切頁
 │   ├── pwa-register.js   # 隱藏載入畫面；清除舊安裝殘留的 SW / 快取
 │   ├── basic-info-data.js# 基本資料共用資料檔
+│   ├── google-map.js     # 基地位置 3D 地圖（ES 模組，頁面用 import() 載入）
 │   ├── fireflies.js / birds.js / cursor-petals.js / animations.js / hero-video.js
 ├── assets/
 │   ├── images/           # 3D 示意圖、地段、layout/（平面圖與樓層環景）、geology/、equipment/、construction method/
 │   ├── icons/            # PWA 圖示
 │   ├── pannellum/        # 360° 環景函式庫
+│   ├── vendor/three/     # three.js（3D 地圖疊加建案模型用）
+│   ├── models/           # 建案 3D 模型 lamour.glb（說明見該資料夾 README）
 │   ├── sound/            # BGM
 │   └── video/            # 首頁背景影片
 ├── electron/             # Windows 桌面版（main.js / preload.js）
