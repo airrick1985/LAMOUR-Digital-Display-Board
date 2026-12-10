@@ -192,26 +192,10 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
-/* ===== 3D渲染圖免責聲明 ===== */
-.ext3d-disclaimer {
-    position: absolute;
-    bottom: 50px;
-    left: min(760px, 64vw); /* 讓開左下介紹文字（同 .ext3d-intro 寬度） */
-    right: 40px;
-    z-index: 12;
-    pointer-events: none;
-    color: rgba(255, 255, 255, 0.8);
-    font-size: clamp(12px, 1.05vw, 20px);
-    line-height: 1.5;
-    letter-spacing: 1px;
-    text-align: right;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-}
-
 /* ===== 操作提示（自動消失） ===== */
 .ext3d-hint {
     position: absolute;
-    bottom: 104px; /* 讓開下方免責聲明 */
+    bottom: 80px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 10;
@@ -418,24 +402,11 @@
     text-wrap: pretty;
 }
 
-/* 窄螢幕：縮小字級與寬度，避免壓到右下切換鈕 / 免責聲明 */
+/* 窄螢幕：縮小字級與寬度，避免壓到右下切換鈕 */
 @media (max-width: 900px) {
-    .ext3d-disclaimer {
-        left: 16px;
-        right: 16px;
-        bottom: 46px;
-        font-size: 11px;
-        letter-spacing: 0.3px;
-        text-align: center;
-    }
-
     .ext3d-intro {
         width: 82vw;
-        padding: 72px 32px 92px; /* 下方留給免責聲明 */
-    }
-
-    .ext3d-daynight {
-        bottom: 152px; /* 隨介紹文字一起上移 */
+        padding: 72px 32px 40px;
     }
 
     .ext3d-intro-text h3 {
