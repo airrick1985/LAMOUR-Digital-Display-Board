@@ -199,7 +199,7 @@
             const model = document.getElementById('ext3dModel');
             const back = model.querySelector('.ext3d-model-back');
             function closeOnEscape(e) {
-                if (e.key !== 'Escape') return;
+                if (e.key !== 'Escape' || e.repeat || e.target.ownerDocument?.body?.classList.contains('flying')) return;
                 e.preventDefault();
                 e.stopPropagation();
                 model.close();
@@ -211,11 +211,14 @@
                 frame.id = 'ext3dFrame';
                 frame.dataset.scene = 'building';
                 frame.dataset.night = String(dayNightSlide.classList.contains('night'));
-                frame.src = 'assets/models/viewer.html?v=6';
+                frame.src = 'assets/models/viewer.html?v=19';
                 const status = model.querySelector('.ext3d-loading');
                 status.textContent = '載入互動模型';
                 model.classList.add('is-loading');
                 frame.addEventListener('modelready', () => model.classList.remove('is-loading'), { once: true });
+                frame.addEventListener('modelui', (e) => {
+                    back.style.display = e.detail.hidden ? 'none' : '';
+                });
                 frame.addEventListener('load', () => {
                     const doc = frame.contentDocument;
                     if (!doc?.getElementById('time')) {
@@ -238,10 +241,18 @@
                 model.appendChild(frame);
             });
             back.addEventListener('click', () => model.close());
+            // The dialog initially focuses the back button outside the viewer.
+            back.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                if (!['h', 'p'].includes(key) || e.repeat || e.isComposing || e.metaKey || e.altKey || e.ctrlKey) return;
+                const doc = model.querySelector('iframe')?.contentDocument;
+                if (doc?.defaultView?.ready) doc.getElementById(key === 'h' ? 'hide-ui' : 'shutter').click();
+            });
             model.addEventListener('keydown', closeOnEscape);
             model.addEventListener('close', () => {
                 if (model.open) return;
                 model.querySelector('iframe')?.remove();
+                back.style.display = '';
                 launch.focus({ preventScroll: true });
             });
 

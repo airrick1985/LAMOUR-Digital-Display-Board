@@ -32,7 +32,13 @@ export function solarControls(host, change, map = false) {
             <div>方位角 <span title="由真北順時針計算"></span></div>
             <div>高度角 <span></span></div>
           </div>
-          ${map ? '<button type="button" class="xs-reset">恢復底圖光線</button>' : ''}
+          ${map ? '<button type="button" class="xs-reset">恢復底圖光線</button>' : `
+          <div class="xs-times" role="group" aria-label="天空時段">
+            <button type="button" data-minute="540">日景</button>
+            <button type="button" data-minute="sunset">黃昏</button>
+            <button type="button" data-minute="1200">夜景</button>
+            <button type="button" data-minute="120">深夜</button>
+          </div>`}
         </section>`;
     const $ = (query) => host.querySelector(query);
     const toggle = $('.xs-toggle'),
@@ -40,6 +46,15 @@ export function solarControls(host, change, map = false) {
     const picker = $('#xs-date'),
         day = $('#xs-day'),
         time = $('#xs-minute');
+    const presets = host.querySelectorAll('.xs-times button');
+    let sunset;
+    const presetTime = (button) => button.dataset.minute === 'sunset' ? sunset - 5 : Number(button.dataset.minute);
+    for (const button of presets) {
+        button.onclick = () => {
+            minute = presetTime(button);
+            queue();
+        };
+    }
     function show(open) {
         panel.hidden = !open;
         host.dispatchEvent(new Event('panelresize'));
@@ -57,12 +72,17 @@ export function solarControls(host, change, map = false) {
             picker.valueAsNumber = date;
             day.setAttribute('aria-valuetext', picker.value);
             const [rise, set] = daylight(date);
+            sunset = set;
             time.style.setProperty('--rise', rise / 14.39 + '%');
             time.style.setProperty('--set', set / 14.39 + '%');
             $('.xs-events span').textContent = '日出 ' + clock(rise);
             $('.xs-events span:last-child').textContent = '日落 ' + clock(set);
         }
         time.value = minute;
+        for (const button of presets) {
+            button.title = clock(presetTime(button));
+            button.setAttribute('aria-pressed', minute === presetTime(button));
+        }
         time.setAttribute('aria-valuetext', clock(minute));
         $('.xs-hour strong').textContent = clock(minute);
         $('.xs-summary').textContent = active
@@ -72,7 +92,7 @@ export function solarControls(host, change, map = false) {
         $('.xs-stats span').textContent =
             directions[Math.round(bearing / 45) % 8] + ' ' + bearing.toFixed(1) + '°';
         $('.xs-stats div:last-child span').textContent = solar.elevation.toFixed(1) + '°';
-        if (active) change(solar);
+        if (active) change({ ...solar, minute });
     }
     function queue() {
         if (!frame) frame = requestAnimationFrame(render);

@@ -1,5 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
-import { balconyLights, lightSurfaces } from './exterior-lighting.js';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=6';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.
@@ -14,6 +14,10 @@ uniform mat4 xsProjection;
 uniform float xsMirrorMix;
 
 vec3 environment(vec3 ray, float height, float blur) {
+#ifdef XS_OPEN_SKY
+    float exposure = mix(.19,.78,smoothstep(-.22,.28,ray.y));
+    return skyRadiance(ray,blur)*exposure;
+#else
     float u = atan(ray.z,ray.x) * 0.15915494 + .535;
     // Project onto a distant skyline and a nearer belt of trees. The apparent
     // horizon drops as the observation point rises from the lobby to the crown.
@@ -33,6 +37,7 @@ vec3 environment(vec3 ray, float height, float blur) {
     float glint = pow(max(0.,dot(ray,xsSun)), 400. / (1. + blur * 4.));
     daylight += vec3(1.,.80,.54) * glint * smoothstep(.0,.1,xsSun.y) * 1.45;
     return mix(daylight,dusk,xsNight);
+#endif
 }
 
 vec3 localReflection(vec3 fallbackColor, vec2 distortion) {
@@ -59,10 +64,12 @@ float incidence = clamp(dot(paneN,eyeRay),0.,1.);
 float fresnel = pow(1.-incidence,5.);
 vec3 reflected = reflect(-eyeRay,paneN);
 vec3 surroundings = environment(reflected,xsPosition.y,.24);
+#ifndef XS_OPEN_SKY
 float lobby = 1.-smoothstep(2.,9.,xsPosition.y);
 surroundings = mix(surroundings,texture2D(xsTrees,vec2(
     atan(reflected.z,reflected.x)*.15915494+.675,asin(clamp(reflected.y,-1.,1.))*.31831+.5)).rgb
     *mix(1.24,.16,xsNight),lobby*.67);
+#endif
 #ifdef XS_LOBBY
     surroundings = localReflection(surroundings,bend*.65);
 #endif
@@ -222,7 +229,13 @@ export function finishExterior(root, urls) {
         xsTrees: { value: null },
         xsCity: { value: null },
     };
-    const ready = Promise.all(
+    // The standalone model reflects its sky. Only the map uses panorama textures.
+    const sky = urls.sky;
+    if (sky) {
+        sky.uniforms.cloudNoise.value = noise;
+        Object.assign(uniforms, sky.uniforms);
+    }
+    const ready = sky ? Promise.resolve() : Promise.all(
         ['city', 'forest'].map(async (key, i) => {
             const tex = await loader.loadAsync(urls[key]);
             tex.colorSpace = THREE.SRGBColorSpace;
@@ -285,7 +298,7 @@ export function finishExterior(root, urls) {
         if (front) mirrors.front = { mesh: o, ...projected };
         const crown = name === 'Crown uplight';
         const kind = crown ? 'crown' : rose ? 'rose' : front ? 'front' : guard ? 'guard' : bronze ? 'metal' : 'window';
-        m.customProgramCacheKey = () => 'lamour-' + kind;
+        m.customProgramCacheKey = () => (sky ? 'lamour-sky-' : 'lamour-') + kind;
         m.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, uniforms, projected);
             shader.vertexShader =
@@ -297,6 +310,7 @@ export function finishExterior(root, urls) {
             const defines = crown ? '#define XS_CROWN\n' : guard ? '#define XS_GUARD\n' : front ? '#define XS_LOBBY\n' : '';
             shader.fragmentShader =
                 defines +
+                (sky ? '#define XS_OPEN_SKY\n' + sky.shader + '\n' : '') +
                 optics +
                 shader.fragmentShader.replace(
                     '#include <opaque_fragment>',

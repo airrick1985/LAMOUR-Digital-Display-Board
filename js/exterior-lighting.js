@@ -72,10 +72,12 @@ vec2 p = planXY(xsPosition);
 if (xsNight > 0. && p.y<6.5) {
     // Pools under the frontage trees, fading up the trunks into the canopy.
     float h = max(0.,xsPosition.y+.064*p.x-.65);
-    float dx = min(min(abs(p.x-3.4),abs(p.x-7.4)),min(abs(p.x-10.9),abs(p.x-20.15)));
-    dx = min(dx,min(abs(p.x-33.),min(abs(p.x-40.2),abs(p.x-44.5))));
+    // Plan centres of the seven LA-06 street trees, including the two new wells.
+    vec2 trees[7] = vec2[7](vec2(3.44,.49),vec2(7.4,.04),vec2(11.25,-.35),
+        vec2(20.14,-1.18),vec2(33.16,-1.05),vec2(40.98,-.65),vec2(45.09,-.21));
     float radius = .66+.27*h;
-    float beam = pool(vec2(dx,p.y+.5),vec2(radius,1.35*radius));
+    float beam = 0.;
+    for (int i=0;i<7;i++) beam = max(beam,pool(p-trees[i],vec2(radius,1.35*radius)));
     float fill = pool(p-vec2(5.8,4.),vec2(5.6,1.4));
     outgoingLight += diffuseColor.rgb*vec3(1.,.72,.34)*xsNight*(beam*1.35+fill*.58)*exp(-h*.4);
 }
@@ -85,7 +87,8 @@ export function lightSurfaces(material, night) {
     const name = material.name;
     const planted = material.alphaTest > 0 || name === 'Bark';
     if (!planted && !['Ivory ceramic', 'Stone reveal', 'Honed stone', 'Graphite tile',
-        'Fluted spandrel', 'Granite promenade', 'Basalt'].includes(name)) return;
+        'Fluted spandrel', 'Granite promenade', 'Basalt', 'Pale granite', 'Planter granite',
+        'Court pavers', 'Ramp cladding', 'Pebble bed', 'Stone inlay'].includes(name)) return;
     material.customProgramCacheKey = () => planted ? 'lamour-garden' : 'lamour-stone';
     material.onBeforeCompile = (shader) => {
         shader.uniforms.xsNight = night;

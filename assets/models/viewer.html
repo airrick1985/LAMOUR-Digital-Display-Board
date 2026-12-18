@@ -35,11 +35,172 @@ body.scanning :is(.xs-solar,nav,#time,#orbit,aside){opacity:0;transition:none}
 body.failed nav,body.failed #time,body.failed .xs-solar,body.failed aside,body.failed canvas{display:none}
 body.failed output{padding:0 20px}
 
+#free,.flight-pad,.flight-height,.flight-tools{
+    position:fixed;display:flex;align-items:center;gap:6px;
+    color:#244637;background:#faf9f4f2;backdrop-filter:blur(12px);
+    border:1px solid #fffc;border-radius:32px;box-shadow:0 5px 24px #17252a26;
+}
+#free{left:3vw;bottom:28px;min-height:44px;padding:0 16px;gap:8px}
+#free svg{width:20px;height:20px}
+#free:hover,#flight button:hover{background:#fff}
+#free[hidden],#flight[hidden],body.failed #free,body.flying :is(nav,aside,#orbit,header,#free){display:none}
+aside{bottom:83px}
+#flight{--key:44px;--base:max(24px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+.flight-pad,.flight-height{bottom:var(--base);touch-action:none;padding:5px;gap:0}
+.flight-pad{left:3vw;display:grid;grid-template-columns:repeat(3,var(--key));border-radius:42%}
+#flight button{padding:0 13px;min-height:40px;color:inherit;touch-action:manipulation}
+#flight [data-move]{height:var(--key);touch-action:none;-webkit-touch-callout:none}
+#flight .flight-pad button{padding:0;font:24px system-ui}
+[data-move=forward],[data-move=back]{grid-column:2}
+[data-move=left]{grid-column:1}
+[data-move=right]{grid-column:3}
+.flight-pad:before{content:"";position:absolute;inset:calc(50% - 4px);border-radius:50%;background:#95a59a}
+.flight-height{right:3vw;flex-direction:column}
+.flight-center{position:fixed;bottom:var(--base);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.flight-tools{position:static;padding:4px;gap:3px;justify-content:center}
+.flight-tools strong{font-size:14px;font-weight:600;padding:0 9px 0 14px}
+#flight #leave,#flight button.held{color:white;background:#35584d}
+#flight #speed{background:#e1e9e3}
+.flight-hint{display:inline-block;border-radius:16px;margin-bottom:9px;padding:7px 14px;color:white;background:#182e2ace;font-size:12px;line-height:1.65;pointer-events:none}
+.touch-help{display:none}
+.xs-solar #xs-panel .xs-times{display:flex;margin-top:12px;background:#e6eae3;padding:3px;border-radius:22px}
+.xs-solar #xs-panel .xs-times button{flex:1;min-height:34px;border-radius:20px;font-weight:500}
+.xs-solar #xs-panel .xs-times button:hover{background:#f9faf7}
+.xs-solar #xs-panel .xs-times button[aria-pressed=true]{background:#35584d;color:white}
+@media(pointer:coarse){.touch-help{display:inline}.mouse-help{display:none}}
+@media(max-width:960px){
+    #free,#orbit{bottom:88px;min-height:40px;padding:0 13px;font-size:13px}
+}
+@media(max-width:630px){
+    #free,#orbit{bottom:72px;min-height:36px;font-size:12px}
+    #flight{--base:max(12px,env(safe-area-inset-bottom))}
+    .flight-pad,.flight-height{bottom:calc(var(--base) + 66px)}
+    .flight-hint{position:fixed;bottom:216px;left:50%;transform:translateX(-50%);font-size:11px}
+}
+@media(max-width:345px){
+    body.flying #view-tools{flex-direction:column}
+}
+@media(max-height:480px){
+    #flight{--key:40px;--base:10px}
+    .flight-hint{display:none}
+}
+#view-tools{
+    position:fixed;left:calc(3vw + 155px);top:27px;display:flex;gap:9px;
+}
+.embedded #view-tools{left:calc(3vw + 132px)}
+#view-tools button{
+    display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;height:42px;
+    color:#244637;background:#faf9f4ed;border:1px solid #fffc;backdrop-filter:blur(12px);box-shadow:0 5px 24px #17252a26;
+}
+#view-tools button:hover{background:#fff}
+#view-tools button[aria-expanded=true]{background:#35584d;color:white}
+#view-tools svg,#shutter svg{width:19px;height:19px}
+#view-tools kbd,#shutter kbd{font:12px system-ui;border:1px solid currentColor;border-radius:5px;padding:0 4px;opacity:.7}
+#view-tools[hidden],body.failed :is(#view-tools,#photo-panel),
+body.ui-hidden > :is(header,.xs-solar,nav,aside,#time,#orbit,#free,#flight,#view-tools,#photo-panel){display:none}
+#ui-hint,#photo-status{
+    position:fixed;bottom:10%;left:50%;transform:translateX(-50%);pointer-events:none;
+    white-space:nowrap;padding:10px 18px;background:#182e2ad9;color:white;border-radius:30px;font-size:13px;
+}
+#photo-status{bottom:50%;z-index:30}
+body:has(#photo-panel:not([hidden])) header{top:20px}
+#photo-panel{
+    position:fixed;top:90px;left:3vw;width:min(348px,94vw);padding:16px;border-radius:23px;
+    color:#203d35;background:#faf9f4f5;border:1px solid #fffc;backdrop-filter:blur(16px);
+    box-shadow:0 8px 30px #17252a26;font-size:13px;font-variant-numeric:tabular-nums;
+}
+#photo-panel .lens-row{display:flex;align-items:center;gap:8px}
+#photo-panel label{margin-right:auto;font-weight:600}
+#photo-mm{font:500 16px/1 system-ui;width:77px;text-align:center;padding:5px 0;background:white;border:1px solid #c2cdc4;border-radius:9px;color:inherit}
+#photo-panel .lenses{display:flex;background:#e6eae3;padding:3px;border-radius:22px}
+#photo-panel button{font-size:13px;color:inherit;padding:6px;min-height:36px}
+.lenses button{flex:1;line-height:1.35}
+.lenses small{margin:2px 0 0;font:12px system-ui;letter-spacing:0}
+#photo-panel button[aria-pressed=true],#photo-panel #shutter{background:#35584d;color:white}
+#photo-panel #shutter{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;margin-left:auto}
+#photo-panel #shutter:hover{background:#23463b}
+#photo-panel #shutter:disabled{opacity:.65}
+#photo-range{width:100%;margin:2px 0 6px;height:29px;accent-color:#35584d;cursor:pointer}
+#photo-panel .lens-row:last-child{margin-top:12px}
+#photo-panel #reset-lens{padding:0 12px}
+@media(min-width:631px){body:not(.embedded):is(.close,.flying) #view-tools{left:3vw}}
+@media(max-width:860px),(pointer:coarse){#view-tools kbd,#shutter kbd{display:none}}
+@media(max-width:840px){
+    #view-tools button{padding:0;width:42px}
+    #view-tools span{display:none}
+}
+@media(max-width:630px){
+    #view-tools{gap:5px}
+    #view-tools button{height:36px;width:38px}
+    body:not(.flying) #view-tools{top:auto;bottom:72px;left:50%;transform:translateX(-50%)}
+    body.flying #view-tools{left:calc(50% + 36px);transform:translateX(-50%);top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 70px)}
+}
+@media(max-width:630px),(max-height:540px){
+    #photo-panel{top:82px;padding:9px 12px;border-radius:16px}
+    body:has(#photo-panel:not([hidden])) header{top:15px}
+    #photo-panel .lens-row:last-child{margin-top:5px}
+    #photo-panel .lenses button{font-size:12px;padding:3px}
+    #photo-panel #photo-range{margin:0;height:26px}
+    #photo-panel small{display:inline;margin-left:3px;font-size:10px}
+}
+@media(max-height:480px) and (min-width:500px){
+    #photo-panel:not([hidden]){
+        width:min(474px,94vw);display:grid;grid-template-columns:auto minmax(0,1fr) 82px;
+        grid-template-rows:32px 42px;align-items:center;gap:5px 10px;
+    }
+    #photo-panel .lens-row:first-child{gap:4px}
+    #photo-mm{width:62px}
+    #photo-panel .lens-row:last-child{display:contents}
+    #photo-panel .lenses{grid-column:1/3;grid-row:2}
+    #photo-panel #reset-lens{grid-column:3;grid-row:1;padding:0}
+    #photo-panel #shutter{width:100%;padding:0}
+    #shutter kbd{display:none}
+}
+@media(max-height:480px) and (min-width:500px) and (max-width:630px){
+    body.flying #photo-panel{left:calc(3vw + 142px);width:calc(94vw - 229px);top:68px;padding:8px;column-gap:5px}
+    #photo-panel label{display:none}
+    #photo-panel .lenses small{display:block;margin:0}
+}
 </style>
 <link rel="stylesheet" href="../../css/solar.css">
 </head><body>
 <header><b>富宇樂慕</b><small>L’AMOUR</small></header>
 <output>載入建築模型中</output>
+<div id="view-tools" hidden>
+<button id="hide-ui" type="button" aria-label="隱藏介面" aria-keyshortcuts="H" title="隱藏介面 (H)，輕點畫面即可恢復">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m3 3 18 18M9 5.5a10 10 0 0 1 3-.5c6 0 10 7 10 7a18 18 0 0 1-3 3.8M6 6.6A18 18 0 0 0 2 12s4 7 10 7a10 10 0 0 0 5.4-1.6M10 10a3 3 0 0 0 4 4"/>
+    </svg>
+    <span>隱藏介面</span><kbd>H</kbd>
+</button>
+<button id="photo-toggle" type="button" aria-label="攝影模式" aria-expanded="false" aria-controls="photo-panel" title="攝影模式">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>
+    </svg>
+    <span>攝影模式</span>
+</button>
+</div>
+<section id="photo-panel" aria-label="攝影模式" hidden>
+    <div class="lens-row">
+        <label for="photo-mm">等效焦段</label>
+        <input id="photo-mm" type="number" min="12" max="300" step="1" inputmode="numeric" aria-label="等效焦段（毫米）">mm
+    </div>
+    <input id="photo-range" type="range" min="12" max="300" step="1" aria-label="焦段滑桿（毫米）">
+    <div class="lenses" role="group" aria-label="選擇鏡頭">
+        <button type="button" data-mm="16">超廣角<small>16 mm</small></button>
+        <button type="button" data-mm="50">中焦<small>50 mm</small></button>
+        <button type="button" data-mm="135">望遠<small>135 mm</small></button>
+    </div>
+    <div class="lens-row">
+        <button type="button" id="reset-lens">原始焦段</button>
+        <button type="button" id="shutter" aria-keyshortcuts="P" title="儲存無介面 PNG 照片">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="12" cy="12" r="7"/></svg>
+            拍照<kbd>P</kbd>
+        </button>
+    </div>
+</section>
+<div id="photo-status" role="status" hidden></div>
+<div id="ui-hint" role="status" hidden>輕點畫面或按 H 恢復介面</div>
 <div class="xs-solar"></div>
 <button id="time">☾　夜景</button><aside>拖曳旋轉　滾輪縮放<br>按住 Shift 拖曳調整高度</aside>
 <button id="orbit" type="button" aria-pressed="false" aria-label="主視角自動旋轉" hidden>
@@ -50,6 +211,35 @@ body.failed output{padding:0 20px}
     </svg>
     <span>自動旋轉</span>
 </button>
+<button id="free" type="button" aria-controls="flight" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4Z" fill="currentColor"/>
+    </svg>自由模式
+</button>
+<section id="flight" aria-label="自由模式" hidden>
+    <div class="flight-pad" role="group" aria-label="按住移動">
+        <button data-move="forward" aria-label="前進" title="前進 W">↑</button>
+        <button data-move="left" aria-label="左移" title="左移 A">←</button>
+        <button data-move="right" aria-label="右移" title="右移 D">→</button>
+        <button data-move="back" aria-label="後退" title="後退 S">↓</button>
+    </div>
+    <div class="flight-height" role="group" aria-label="按住升降">
+        <button data-move="up" title="上升 E">↑ 上升</button>
+        <button data-move="down" title="下降 Q">↓ 下降</button>
+    </div>
+    <div class="flight-center">
+        <div class="flight-hint">
+            <span class="mouse-help">拖曳轉向 · 右鍵平移 · 滾輪前後 · 雙擊靠近<br>WASD 移動　Q 降低　E 升高　Shift 加速</span>
+            <span class="touch-help">拖曳轉向 · 雙指平移或縮放 · 點兩下靠近</span>
+        </div>
+        <div class="flight-tools">
+            <strong>自由模式</strong>
+            <button id="speed" type="button" title="切換移動速度" aria-live="polite">中速</button>
+            <button id="recenter" type="button" title="回到進入自由模式的位置">復位</button>
+            <button id="leave" type="button" title="離開自由模式 Esc">退出</button>
+        </div>
+    </div>
+</section>
 <nav aria-label="觀看角度"><button>主視角</button><button>鳥瞰</button><button>背面</button><button>立面</button><button>門廳</button><button>頂冠</button><button>後院</button><button>林蔭</button></nav>
 <script>
 if (window !== window.parent) document.body.classList.add('embedded');
@@ -61,5 +251,5 @@ function showModelError(error) {
     document.querySelector('output').textContent = '模型載入失敗，請確認瀏覽器支援 WebGL 並重新開啟。';
 }
 </script>
-<script type="module">import('./viewer.js?v=6').catch(showModelError)</script>
+<script type="module">import('./viewer.js?v=19').catch(showModelError)</script>
 </body></html>

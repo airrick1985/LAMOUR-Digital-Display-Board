@@ -1,6 +1,9 @@
+import { createSky } from './sky.js';
+import { freeCamera } from './free-camera.js';
+import { photoMode } from './photo-mode.js';
 import { reveal } from './reveal.js';
-import { solarControls } from '../../js/solar-controls.js';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=5';
+import { solarControls } from '../../js/solar-controls.js?v=2';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=7';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -24,6 +27,7 @@ sun.shadow.bias = -0.00011;
 sun.shadow.radius = 2;
 const hemi = new T.HemisphereLight(0xfffdff, 0xb3bacd, 2.3);
 sc.add(hemi);
+const backdrop = createSky();
 // Rear asphalt from 20260709-Rey-SKP, group 537, [Blacktop Old 02].
 // The 27 coplanar faces share this perimeter (plan X, Y, elevation in metres).
 // Keep the modelled ends of all three branches and the jog at the playground.
@@ -101,6 +105,11 @@ surface(
     [[-296, -296], [-296, 296], [296, 296], [296, -296]],
     [roadEdge[0], ...roadOutside, roadEdge.at(-1), ...lotSides],
 );
+// Extend the outer edge beyond free-camera range without changing grades near the lot.
+surface(
+    [[-900, -900], [-900, 900], [900, 900], [900, -900]],
+    [[-296, -296], [-296, 296], [296, 296], [296, -296]],
+);
 surface([...roadEdge, ...roadOutside.slice().reverse()], [], true);
 // The GLB slab is inset from the paving and the road drops below it at
 // the low corner. Lap the terrain under the paving, keeping the asphalt fixed.
@@ -120,6 +129,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.rotation.y = Math.PI / 2 - bearing;
 ground.receiveShadow = true;
 ground.material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, backdrop.uniforms);
     shader.vertexShader =
         'attribute float isAsphalt; varying float rearRoad; varying vec2 planXY;\n' +
         shader.vertexShader.replace(
@@ -127,6 +137,7 @@ ground.material.onBeforeCompile = (shader) => {
             '#include <begin_vertex>\nrearRoad=isAsphalt; planXY=position.xy+vec2(15.65,20.70);',
         );
     shader.fragmentShader =
+        backdrop.shader +
         'varying float rearRoad; varying vec2 planXY;\n' +
         shader.fragmentShader.replace(
             '#include <color_fragment>',
@@ -136,96 +147,34 @@ ground.material.onBeforeCompile = (shader) => {
  float t = abs(p.y-.70*(p.x-52.)+5.6)*.82;
  float street = mix(s,t,smoothstep(51.,53.,p.x));
  float n = fract(sin(dot(floor(p*32.), vec2(41.32,19.89)))*4873.);
- float meadow = clamp(.48+.12*sin(p.x*.73)*sin(p.y*.51)+n*.18,.3,.8);
- vec3 turf = mix(vec3(.115,.182,.084),vec3(.31,.405,.18),meadow);
+ vec3 base = vec3(.54,.553,.563)*(.987+.026*n);
  vec3 asphalt = vec3(.165,.176,.206)+.035*n;
  vec3 pavement = vec3(.57,.54,.49)*(.94+.08*n);
  vec3 road = mix(asphalt,pavement,smoothstep(3.92,4.06,street));
  road += vec3(.26)*(1.-smoothstep(.02,.10,abs(street-3.8)));
- vec3 surroundings = mix(road,turf,smoothstep(5.6,5.9,street));
+ vec3 surroundings = mix(road,base,smoothstep(5.6,5.9,street));
  diffuseColor.rgb *= mix(surroundings,asphalt,rearRoad);
  `,
+        ).replace(
+            '#include <opaque_fragment>',
+            `// Keep the site and nearby streets solid. Fade distant ground into
+             // the same sky colour on both sides of the 360-degree seam.
+             float reach = length(planXY-vec2(15.65,20.70));
+             float mist = smoothstep(40.,173.,reach)*smoothstep(27.,152.,length(vViewPosition));
+             vec3 ray = normalize(-vViewPosition)*mat3(viewMatrix);
+             outgoingLight = mix(outgoingLight,skyRadiance(ray,0.),mist);
+             #include <opaque_fragment>`,
         );
 };
 sc.add(ground);
-sc.fog = new T.Fog(0xf1eeea, 145, 360);
-// Match the reflected sky to the horizon. The low garden view borrows a distant
-// tree line from the same environment as the lobby glazing.
-const sky = new T.Mesh(
-    new T.SphereGeometry(525, 40, 24),
-    new T.ShaderMaterial({
-        depthWrite: false,
-        side: T.BackSide,
-        uniforms: {
-            clouds: { value: null },
-            forest: { value: null },
-            dusk: { value: 0 },
-            sunlight: { value: new T.Vector3() },
-            warmth: { value: 0 },
-            garden: { value: 0 },
-        },
-        vertexShader: `
- varying vec3 ray;
- void main(){
-   ray=position;
-   gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
- }`,
-        fragmentShader: `
- varying vec3 ray;
- uniform sampler2D clouds,forest;
- uniform float dusk,garden,warmth;
- uniform vec3 sunlight;
- void main(){
-   vec3 d=normalize(ray);
-   float h=clamp(d.y*1.87,0.,1.);
-   float a=atan(d.z,d.x)*.159155+.675;
-   vec2 uv=d.xz/(.19+max(d.y,0.))*.34;
-   float c=texture2D(clouds,uv).b*.68+texture2D(clouds,uv*3.1).b*.32;
-   vec3 blue=mix(vec3(.85,.92,.98),vec3(.14,.41,.74),pow(h,.68));
-   // Soft western afterglow below a deep blue sky, fixed to the world during orbit.
-   float west = pow(max(0.,dot(d,normalize(vec3(-1.,0.,-.19)))),8.);
-   float altitude = max(0.,d.y);
-   float low = exp(-altitude*18.);
-   vec3 evening = mix(vec3(.001,.004,.014),vec3(.042,.148,.33),exp(-altitude*7.8));
-   evening += low*vec3(.115,.115,.118);
-   evening += west*(low*vec3(1.19,.71,.30)+vec3(.037,.139,.30)*exp(-altitude*6.8));
-   float wisps = texture2D(clouds,vec2(a*7.,d.y*10.+sin(a*37.699)*.24)).b;
-   evening *= 1.+(wisps-.5)*.55*west;
-   evening += vec3(.12,.061,.031)*west*smoothstep(.54,.77,wisps)*exp(-9.*altitude);
-   float haze=smoothstep(.52,.81,c)*.39*smoothstep(.0,.17,h);
-   vec3 color=mix(mix(blue,vec3(1.),haze),evening*(1.+haze*.25),dusk);
-   float toward=max(0.,dot(d,sunlight));
-   float horizon=warmth*(1.-dusk)*pow(1.-h,2.);
-   color=mix(color,vec3(1.,.47,.20),horizon*(.24+.58*pow(toward,5.)));
-   color+=vec3(1.,.81,.51)*smoothstep(0.,.035,sunlight.y)*
-          (.42*pow(toward,65.)+1.2*smoothstep(.99996,.99999,toward));
-   vec3 trees = texture2D(forest,vec2(a*6.+.421,.531+d.y*2.95)).rgb;
-   float hazeBand = smoothstep(-.04,.012,d.y);
-   trees = mix(vec3(.085,.14,.083),trees*vec3(.72,.88,.71)*1.24,hazeBand);
-   color = mix(color,trees,garden*(1.-smoothstep(.008,.065,d.y))*(1.-dusk));
-   // Two staggered rows keep the photographed sky out of the night skyline.
-   float front = texture2D(forest,vec2(a*13.+.421,.485+d.y*8.5)).g;
-   float back = texture2D(forest,vec2(a*17.+.03,.468+d.y*7.5)).g;
-   float canopy = 1.-smoothstep(.036,.22,min(front,back));
-   float edge = .017+.018*texture2D(clouds,vec2(a*15.,.28)).b;
-   float silhouette = mix(1.,canopy,smoothstep(.007,.02,d.y))*(1.-smoothstep(edge,edge+.002,d.y));
-   vec3 leaves = vec3(.006,.014,.01)*(.78+min(.78,4.*front));
-   color = mix(color,leaves,silhouette*dusk*smoothstep(0.,.97,garden));
-   gl_FragColor=vec4(color,1.);
-   #include <colorspace_fragment>
- }`,
-    }),
-);
-sky.frustumCulled = false;
-sky.renderOrder = -10;
-sc.add(sky);
-
 const plan = (x, y, z) =>
     new T.Vector3(
         x * Math.sin(bearing) - y * Math.cos(bearing),
         z,
         -x * Math.cos(bearing) - y * Math.sin(bearing),
     );
+const sky = backdrop.mesh;
+sc.add(sky);
 const gardenLights = [
     [-3.13, -15.78, 2.85, 1.5],
     [3.03, -15.78, 2.85, 1.5],
@@ -270,7 +219,6 @@ function mirrors() {
         reflected.updateMatrixWorld();
         xsProjection.value.multiplyMatrices(reflected.projectionMatrix, reflected.matrixWorldInverse);
         // Keep the plaza and tree reflections, omitting the infinite backdrop at the entrance.
-        const showGround = ground.visible;
         ground.visible = false;
         sky.visible = false;
         mesh.visible = false;
@@ -281,7 +229,7 @@ function mirrors() {
         r.render(sc, reflected);
         r.setRenderTarget(null);
         r.clippingPlanes = [];
-        ground.visible = showGround;
+        ground.visible = true;
         sky.visible = true;
         mesh.visible = true;
         exterior.trim.visible = true;
@@ -318,7 +266,8 @@ reducedMotion.addEventListener('change', () => {
 });
 
 function tick(ms) {
-    if (autoOrbit && focus === 0 && !document.hidden) {
+    if (flight.active && !document.hidden) flight.tick(ms);
+    else if (autoOrbit && focus === 0 && !document.hidden) {
         if (orbitTime) {
             const dt = Math.min(100, ms - orbitTime) / 1000;
             az = (az - degreesPerSecond * dt) % 360;
@@ -348,10 +297,8 @@ const presets = [
     [75, 30, 10.9, -3.25, 0],
     [57, 1, 15.8, 1.62, 0],
 ];
-const horizon = new T.Color(),
-    forestEdge = new T.Color();
-const draw = () => {
-    if (!ready) return;
+let baseFov = cam.fov;
+function orbitCamera() {
     // setViewOffset changes cam.aspect, so use the viewport for reproducible framing.
     const aspect = innerWidth / innerHeight;
     // Widen the view before backing into the trees on portrait displays.
@@ -367,7 +314,7 @@ const draw = () => {
         .add(target);
     cam.position.y = Math.max(focus === 6 ? -3.6 : 0.85, cam.position.y);
     cam.lookAt(target);
-    cam.fov =
+    baseFov =
         focus === 6
             ? 43 + portrait * 25
             : focus === 7
@@ -375,50 +322,54 @@ const draw = () => {
               : focus === 4
                 ? 50.5 + intro * 27
                 : 29 + intro * 0.35;
+    // Recompute the shifted lens at the new FOV. The central ray keeps
+    // the same slope k / d, even in the entrance and facade views.
+    cam.fov = photo.fov(baseFov);
     const sy = (k * innerHeight) / (d * 2 * Math.tan((cam.fov * Math.PI) / 360));
     // Keep the building below the sliders on narrow portrait displays.
     const panel = document.querySelector('#xs-panel');
     const inset =
-        !panel.hidden && innerWidth <= 630 && innerHeight > innerWidth
+        !photo.active && !panel.hidden && innerWidth <= 630 && innerHeight > innerWidth
             ? Math.max(0, panel.getBoundingClientRect().bottom - 34)
             : 0;
     const viewHeight = innerHeight - inset;
     const scale = viewHeight / innerHeight;
     cam.setViewOffset(innerWidth, viewHeight, 0, -sy * scale - inset, innerWidth, innerHeight);
-    const garden = focus >= 6 && d < 20 && el < 25;
-    sky.material.uniforms.garden.value = garden ? 1 : T.MathUtils.clamp((14 - el) / 14, 0, 0.97);
-    sc.fog.color.copy(horizon).lerp(forestEdge, sky.material.uniforms.garden.value);
-    ground.visible = true;
-    sc.fog.near = d + 36;
-    sc.fog.far = d + 109;
+    return d;
+}
+function draw() {
+    if (!ready) return;
+    if (flight.active) {
+        cam.fov = photo.fov(baseFov);
+        flight.project();
+    }
+    const d = flight.active ? cam.position.length() : orbitCamera();
     if (r.shadowMap.needsUpdate && d < 75) frame(0);
     mirrors();
     frame(performance.now() * 0.001);
-};
+}
+const flight = freeCamera(cam, canvas, draw, () => {
+    drag.clear();
+    setOrbit(false);
+    draw();
+});
 function resize() {
     r.setPixelRatio(Math.min(2, devicePixelRatio));
     r.setSize(innerWidth, innerHeight);
     draw();
+    if (photo.active) photo.sync();
 }
 function illuminate(light) {
     solar = light;
-    const { dusk, warmth, east, up, north } = light;
+    const { dusk } = light;
     document.body.classList.toggle('night', dusk > 0.5);
     document.querySelector('#time').textContent = dusk > 0.5 ? '☀　日景' : '☾　夜景';
     if (!exterior) return;
     setSunlight({ sun, hemi, exterior }, light);
     for (const [m, day, night] of lights) m.emissive.lerpColors(day, night, dusk);
-    const skyParams = sky.material.uniforms;
-    skyParams.sunlight.value.set(east, up, -north);
-    skyParams.warmth.value = warmth;
-    skyParams.dusk.value = dusk;
+    backdrop.update(light);
+    ground.material.color.set(0xe0e1df).lerp(new T.Color(0x657490), dusk);
     for (const { lamp, power } of gardenLights) lamp.intensity = power * dusk;
-    forestEdge.set(0x52684e).lerp(new T.Color(0x17231e), dusk);
-    horizon
-        .set(0xedf4fd)
-        .lerp(new T.Color(0xffd9b3), warmth * 0.63)
-        .lerp(new T.Color(0x495174), dusk);
-    ground.material.color.set(0xe0e1df).lerp(new T.Color(0x8994a8), dusk);
     r.shadowMap.needsUpdate = true;
     draw();
 }
@@ -429,26 +380,85 @@ function view(i) {
     [az, el, dist, cy, lift] = presets[i];
     document.querySelectorAll('nav button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
     draw();
+    if (photo.active) photo.sync();
 }
 document.querySelectorAll('nav button').forEach((b, i) => (b.onclick = () => view(i)));
+const drag = new Map();
 const solarHost = document.querySelector('.xs-solar');
 const controls = solarControls(solarHost, illuminate);
+const photo = photoMode(canvas, cam, draw, takeControl);
 solarHost.addEventListener('panelresize', draw);
+// The date and time inputs handle their own keys while the panel is open.
+solarHost.addEventListener('keydown', (e) => {
+    if (flight.active && document.querySelector('#xs-panel').hidden) flight.key(e);
+}, true);
 document.querySelector('#time').onclick = () => controls.setMinute(solar.dusk > 0.5 ? 540 : 1200);
+const hideUI = document.querySelector('#hide-ui');
+const viewTools = document.querySelector('#view-tools');
+const uiHint = document.querySelector('#ui-hint');
+let uiHidden = false, hintTimer, restoreTimer, tapStart;
+function setUIHidden(hidden) {
+    clearTimeout(hintTimer);
+    clearTimeout(restoreTimer);
+    restoreTimer = null;
+    tapStart = null;
+    uiHidden = hidden;
+    document.body.classList.toggle('ui-hidden', hidden);
+    window.frameElement?.dispatchEvent(new CustomEvent('modelui', { detail: { hidden } }));
+    uiHint.hidden = !hidden;
+    if (hidden) {
+        window.focus();
+        hintTimer = setTimeout(() => { uiHint.hidden = true; }, 1700);
+    }
+    // On small screens the open solar panel reserves part of the viewport.
+    if (!document.querySelector('#xs-panel').hidden && innerWidth <= 630) draw();
+}
+hideUI.onclick = () => setUIHidden(true);
+window.addEventListener('keydown', (e) => {
+    if (viewTools.hidden || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'h' && key !== 'p' && !(uiHidden && key === 'escape')) return;
+    if (e.target.isContentEditable || e.target.matches?.('textarea, select, input:not([type=range]):not([type=number])')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (key === 'p') photo.capture();
+    else setUIHidden(!uiHidden);
+}, true);
 window.onresize = resize;
 canvas.oncontextmenu = (e) => e.preventDefault();
-const drag = new Map();
 canvas.onpointerdown = (e) => {
-    takeControl();
+    if (uiHidden) {
+        // A single tap restores the UI. Leave double taps for camera navigation.
+        tapStart = !restoreTimer && !drag.size && e.button === 0 ? e : null;
+        clearTimeout(restoreTimer);
+        restoreTimer = null;
+    } else takeControl();
     canvas.setPointerCapture(e.pointerId);
     drag.set(e.pointerId, e);
+    if (flight.active) flight.down(e, drag.size);
 };
+canvas.addEventListener('pointerup', (e) => {
+    if (tapStart?.pointerId !== e.pointerId) return;
+    tapStart = null;
+    restoreTimer = setTimeout(() => setUIHidden(false), 340);
+});
 canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = (e) => drag.delete(e.pointerId);
 const clamp = T.MathUtils.clamp;
 canvas.onpointermove = (e) => {
     const last = drag.get(e.pointerId);
     if (!last) return;
+    if (uiHidden) {
+        if (tapStart && Math.hypot(e.clientX - tapStart.clientX, e.clientY - tapStart.clientY) < 6) return;
+        tapStart = null;
+        takeControl();
+    }
     const other = [...drag.values()].find((t) => t !== last);
+    if (flight.active) {
+        drag.set(e.pointerId, e);
+        flight.drag(e, last, other);
+        return;
+    }
     if (other) {
         const len = (p) => Math.max(6, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
         dist = clamp((dist * len(last)) / len(e), focus >= 6 ? 2 : focus === 4 ? 4 : 22, 260);
@@ -465,11 +475,16 @@ canvas.onpointermove = (e) => {
 canvas.onwheel = (e) => {
     takeControl();
     e.preventDefault();
+    if (flight.active) return flight.wheel(e);
     dist = clamp(dist * Math.exp(e.deltaY * 0.0011), focus >= 6 ? 2 : focus === 4 ? 4 : 22, 260);
     draw();
 };
-canvas.ondblclick = () => view(0);
+canvas.ondblclick = (e) => {
+    if (!flight.active) view(0);
+    else if (e.pointerType !== 'touch' && !e.sourceCapabilities?.firesTouchEvents) flight.approach(e);
+};
 window.onkeydown = (e) => {
+    if (flight.active) return flight.key(e);
     if (e.key === 'Escape') view(0);
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') takeControl();
     if (e.key === 'ArrowLeft') az -= 8;
@@ -483,7 +498,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=5');
+        : await loader.loadAsync('./lamour-exterior.glb?v=15');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
@@ -491,14 +506,8 @@ async function loadModel() {
             lights.push([m, m.emissive.clone(), new T.Color().fromArray(m.userData.lamourGlow)]);
     });
     sc.add(gl.scene);
-    const texture = (name) =>
-        data
-            ? 'data:image/jpeg;base64,' + document.getElementById(name).textContent
-            : './light/' + name + '.jpg';
-    exterior = finishExterior(gl.scene, { city: texture('city'), forest: texture('forest') });
+    exterior = finishExterior(gl.scene, { sky: backdrop });
     await exterior.ready;
-    sky.material.uniforms.clouds.value = exterior.skyMaps.noise;
-    sky.material.uniforms.forest.value = exterior.skyMaps.trees.value;
 
     if (window.frameElement?.dataset.night === 'true') controls.setMinute(1200);
     illuminate(solar);
@@ -520,6 +529,8 @@ async function loadModel() {
             draw();
         }
     }
+    flight.enable(gl.scene, ground);
+    viewTools.hidden = false;
     if (embedded) window.frameElement.dispatchEvent(new Event('modelready'));
     window.ready = true;
     requestAnimationFrame(tick);
