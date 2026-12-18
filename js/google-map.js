@@ -13,6 +13,9 @@ import * as THREE from '../assets/vendor/three/three.module.min.js';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../assets/vendor/three/addons/loaders/DRACOLoader.js';
 
+import { finishExterior, setSunlight } from './exterior-materials.js?v=4';
+import { solarControls } from './solar-controls.js';
+
 const qs = new URLSearchParams(location.search);
 const num = (key, fallback) => (qs.has(key) && !isNaN(parseFloat(qs.get(key))) ? parseFloat(qs.get(key)) : fallback);
 
@@ -35,19 +38,19 @@ const CONFIG = {
     },
 
     // ★ 建案 3D 模型
-    //   assets/models/lamour.glb：由建築師的 SketchUp 外觀模型簡化而來（約 3.1 萬面、1.3 MB，含基地範圍底板）。
+    //   assets/models/lamour-exterior.glb 使用互動外觀的相同材質、真北與一樓基準。
     //   模型本身已轉成「真北朝上、單位公尺、原點在塔樓中心地面」，所以這裡不需要再旋轉或縮放，
     //   offsetEast / offsetNorth 是塔樓中心相對 site 座標的位置，由建築師的地籍現況圖對位政府圖資算出。
     //   url 設為 null（或網址加 ?model=none）會改顯示程式內建的示意量體。
     //   要換別的模型或微調位置：網址加 ?tune=1 會出現校正滑桿，調好後把數值抄回這裡。
     model: {
-        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour.glb?v=1'),  // 換同名模型時把 v 加 1
+        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour-exterior.glb?v=4'),  // 換同名模型時把 v 加 1
         headingDeg: num('heading', 0),    // 模型轉向（從正北順時針，度）
         offsetEast: num('east', -34.21),  // 相對 site 座標往東平移（公尺，負值＝往西）
         offsetNorth: num('north', 9.29),  // 往北平移（公尺）
         scale: num('scale', 1),           // 模型單位為公尺時填 1
         altitude: num('alt', 0),          // 抬高（公尺）
-        autoCenter: qs.has('autocenter'), // true 會把模型底部中心移到原點；lamour.glb 的原點已經對好，不需要
+        autoCenter: qs.has('autocenter'), // true 會把模型底部中心移到原點；樂慕模型的原點已經對好，不需要
         labelHeight: 64                   // 「富宇樂慕」標籤離地高度（公尺）；建築最高點 57.8 公尺
     },
 
@@ -195,6 +198,8 @@ function freshState(prev) {
     map: null,
     builtScheme: null,
     basemap: 'light',
+    solar: null,
+    solarUI: null,
     overlay: null,
     scene: null,
     filter: 'all',
@@ -244,7 +249,7 @@ function buildScene() {
     hemi.position.set(0, 0, 1);
     const sun = new THREE.DirectionalLight(0xfff1dd, 1.9);
     sun.position.set(-0.55, -0.75, 1.1);
-    scene.add(hemi, sun);
+    scene.add(hemi, sun, sun.target);
 
     // 基地地面：淡色圓盤 + 呼吸光環（取代原本的黃色光球）
     const ground = new THREE.Group();
@@ -381,6 +386,8 @@ async function loadSiteModel() {
     const S = state.scene;
     const cfg = CONFIG.model;
     let object = null;
+    const owner = state;
+    S.facadeLights = [];
     if (cfg.url) {
         try {
             const loader = new GLTFLoader();
@@ -388,6 +395,7 @@ async function loadSiteModel() {
             draco.setDecoderPath(new URL('assets/vendor/three/draco/', document.baseURI).href);
             loader.setDRACOLoader(draco);
             const gltf = await loader.loadAsync(new URL(cfg.url, document.baseURI).href);
+            if (owner.disposed || state !== owner) return;
             const wrap = new THREE.Group();
             gltf.scene.rotation.x = Math.PI / 2;   // glTF 是 Y 軸朝上，地圖是 Z 軸朝上
             wrap.add(gltf.scene);
@@ -396,6 +404,33 @@ async function loadSiteModel() {
                 const box = new THREE.Box3().setFromObject(wrap);
                 const c = box.getCenter(new THREE.Vector3());
                 gltf.scene.position.sub(new THREE.Vector3(c.x, c.y, box.min.z));
+            }
+            gltf.scene.traverse(({ material }) => {
+                if (material?.map) material.map.anisotropy = 8;
+                // GLB 內的燈具、窗光與格柵洗牆光。保留日間初值，切換多次也不會累加。
+                const glow = material?.userData?.lamourGlow;
+                if (glow && material.emissive) {
+                    S.facadeLights.push({
+                        material,
+                        day: material.emissive.clone(),
+                        night: new THREE.Color().fromArray(glow)
+                    });
+                }
+            });
+            if (S.facadeLights.length) {
+                S.exterior = finishExterior(gltf.scene, {
+                    city: new URL('../assets/models/light/city.jpg', import.meta.url).href,
+                    forest: new URL('../assets/models/light/forest.jpg', import.meta.url).href
+                });
+                S.exterior.ready.catch(err => console.warn('[3D Map] 環境貼圖載入失敗', err));
+                S.sun.position.set(74, 15, 89);
+                S.sun.target.position.z = 24;
+                S.sun.castShadow = true;
+                S.sun.shadow.mapSize.set(2048, 2048);
+                Object.assign(S.sun.shadow.camera, { left: -55, right: 55, top: 56, bottom: -56, near: 1, far: 475 });
+                S.sun.shadow.camera.updateProjectionMatrix();
+                S.sun.shadow.normalBias = 0.019;
+                S.sun.shadow.bias = -0.00011;
             }
             object = wrap;
             S.isPlaceholder = false;
@@ -409,6 +444,15 @@ async function loadSiteModel() {
     if (S.model) S.pivot.remove(S.model);
     S.model = object;
     S.pivot.add(object);
+    const control = state.root?.querySelector('.xs-solar');
+    if (control && S.exterior && !state.solarUI) {
+        state.solarUI = solarControls(control, (light) => {
+            state.solar = light;
+            applySceneTheme();
+            state.overlay?.requestRedraw();
+        }, true);
+    }
+    applySceneTheme();
     applyModelTransform();
     state.overlay?.requestRedraw();
 }
@@ -428,6 +472,7 @@ function applyModelTransform() {
     pivot.position.set(0, 0, cfg.altitude);
     pivot.rotation.z = -rad(cfg.headingDeg);
     pivot.scale.setScalar(cfg.scale);
+    state.scene.shadowDirty = true;
     state.scene.occluders?.group.position.set(-cfg.offsetEast, -cfg.offsetNorth, 0);
     if (state.markers.site) state.markers.site.position = { ...modelAnchor(), altitude: cfg.labelHeight };
     state.overlay?.requestRedraw();
@@ -437,8 +482,28 @@ function applySceneTheme() {
     const S = state.scene;
     if (!S) return;
     const dark = state.basemap !== 'light';
-    S.hemi.intensity = dark ? 1.0 : 1.25;
-    S.sun.intensity = dark ? 1.5 : 1.9;
+    if (S.facadeLights?.length) {
+        const night = state.basemap === 'dark';
+        const dusk = state.solar?.dusk ?? Number(night);
+        if (state.solar) {
+            setSunlight(S, state.solar, true);
+        } else {
+            S.exterior.theme(dusk);
+            S.exterior.sun(new THREE.Vector3(74, 65, -15));
+            S.sun.color.set(0xfff1dd);
+            S.sun.position.set(74, 15, 89);
+            S.hemi.color.set(night ? 0xc5d5ff : 0xfffdff);
+            S.hemi.intensity = night ? 0.8 : 1.74;
+            S.sun.intensity = night ? 0.65 : 3.05;
+        }
+        S.shadowDirty = true;
+        for (const lamp of S.facadeLights) {
+            lamp.material.emissive.lerpColors(lamp.day, lamp.night, dusk);
+        }
+    } else {
+        S.hemi.intensity = dark ? 1.0 : 1.25;
+        S.sun.intensity = dark ? 1.5 : 1.9;
+    }
     const accent = new THREE.Color(dark ? 0xF4B7C1 : 0xE58FA0);
     [S.disc, S.rim, ...S.pulses].forEach((m) => m.material.color.copy(accent));
     S.disc.material.opacity = dark ? 0.2 : 0.13;
@@ -457,6 +522,10 @@ function createOverlay(map) {
     overlay.onContextRestored = ({ gl }) => {
         renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
         renderer.autoClear = false;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.autoUpdate = false;
+        S.shadowDirty = true;
     };
     overlay.onContextLost = () => {
         if (renderer) { renderer.dispose(); renderer = null; }
@@ -482,6 +551,11 @@ function createOverlay(map) {
             ring.material.opacity = 0.6 * Math.pow(1 - p, 1.6);
         });
 
+        S.exterior?.update(S.camera, t, true);
+        if (S.shadowDirty) {
+            renderer.shadowMap.needsUpdate = true;
+            S.shadowDirty = false;
+        }
         renderer.render(S.scene, S.camera);
         if (S.occluders) renderer.render(S.occluders.scene, S.camera);
         renderer.resetState();
@@ -1357,6 +1431,9 @@ function dispose() {
     const old = state;
     if (!old.root) return;
     old.disposed = true;
+    old.solarUI?.dispose();
+    old.scene?.exterior?.dispose();
+    old.scene?.sun?.shadow?.dispose();
     cancelAnim();
     stopOrbit();
     stopFlow();

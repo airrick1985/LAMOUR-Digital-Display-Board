@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="css/variables.css?v=1.0.5">
     <link rel="stylesheet" href="css/global.css?v=1.0.4">
     <link rel="stylesheet" href="css/topbar.css?v=1.0.6">
-    <link rel="stylesheet" href="css/exterior-3d.css?v=1.0.9">
+    <link rel="stylesheet" href="css/exterior-3d.css?v=1.1.0">
     <!-- PWA Update Loading Screen -->
     <style id="pwa-loading-style">
       #pwa-loading-overlay {
@@ -148,6 +148,15 @@
             </button>
         </div>
 
+        <button type="button" class="ext3d-model-launch" id="ext3dLaunch"
+                aria-haspopup="dialog" aria-controls="ext3dModel" title="開啟 3D 互動模型與日照模擬">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.6" aria-hidden="true">
+                <path d="m14 2 11 6v12l-11 6-11-6V8Z" />
+                <path d="m3 8 11 6 11-6M14 14v12M8.5 5l11 6v6" />
+            </svg>
+            互動模型
+        </button>
+
         <!-- 計數器 -->
         <div class="ext3d-counter" id="ext3dCounter">1 / 1</div>
 
@@ -161,8 +170,18 @@
 
     </div>
 
+    <dialog id="ext3dModel" class="ext3d-model" aria-label="富宇樂慕 3D 互動模型">
+        <span class="ext3d-loading" role="status">載入互動模型</span>
+        <button type="button" class="ext3d-model-back" autofocus>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 12H4m7-7-7 7 7 7"/>
+            </svg>
+            返回外觀
+        </button>
+    </dialog>
+
     <!-- JS -->
-    <script src="js/topbar.js"></script>
+    <script src="js/topbar.js?v=1.1.0"></script>
     <script>
         (() => {
             const viewer = document.getElementById('ext3dViewer');
@@ -174,6 +193,57 @@
             const totalSlides = slides.length;
 
             let currentIndex = 0;
+
+            // Load WebGL only on demand. The dialog preserves the current slide and zoom.
+            const launch = viewer.querySelector('#ext3dLaunch');
+            const model = document.getElementById('ext3dModel');
+            const back = model.querySelector('.ext3d-model-back');
+            function closeOnEscape(e) {
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                e.stopPropagation();
+                model.close();
+            }
+            launch.addEventListener('click', () => {
+                if (model.open) return;
+                const frame = document.createElement('iframe');
+                frame.title = '樂慕 3D 模型與日照模擬';
+                frame.id = 'ext3dFrame';
+                frame.dataset.scene = 'building';
+                frame.dataset.night = String(dayNightSlide.classList.contains('night'));
+                frame.src = 'assets/models/viewer.html?v=4';
+                const status = model.querySelector('.ext3d-loading');
+                status.textContent = '載入互動模型';
+                model.classList.add('is-loading');
+                frame.addEventListener('modelready', () => model.classList.remove('is-loading'), { once: true });
+                frame.addEventListener('load', () => {
+                    const doc = frame.contentDocument;
+                    if (!doc?.getElementById('time')) {
+                        status.textContent = '無法載入，請返回後重試';
+                        return;
+                    }
+                    doc.addEventListener('keydown', closeOnEscape, true);
+                    // Activity inside the model also resets the showroom idle timer.
+                    let last = 0;
+                    function keepActive() {
+                        if (Date.now() - last < 10000) return;
+                        last = Date.now();
+                        document.dispatchEvent(new Event('modelactivity'));
+                    }
+                    for (const evt of ['pointermove', 'pointerdown', 'wheel', 'keydown']) {
+                        doc.addEventListener(evt, keepActive, { passive: true });
+                    }
+                });
+                model.showModal();
+                model.appendChild(frame);
+            });
+            back.addEventListener('click', () => model.close());
+            model.addEventListener('keydown', closeOnEscape);
+            model.addEventListener('close', () => {
+                if (model.open) return;
+                model.querySelector('iframe')?.remove();
+                launch.focus({ preventScroll: true });
+            });
 
             // ===== 建立圓點導航 =====
             slides.forEach((_, i) => {
