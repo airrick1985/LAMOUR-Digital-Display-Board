@@ -6,6 +6,8 @@
 
 本機 `ignore/lamour-3d/樂慕案卡.md` 記錄圖面依據、製作取捨與重建流程。更新模型後一併更新 `assets/models/viewer.js` 和 `js/google-map.js` 內的模型版本參數。玻璃反射、日照與夜間照明由網站程式控制（含 js/exterior-lighting.js），獨立 GLB 僅含基礎材質和日景。
 
+互動模型的後側道路由 `viewer.js` 繪製。路面邊界、岔路及高程取自 `20260709-Rey-SKP` 的柏油路面（匯出群組 537，材質 `[Blacktop Old 02]`），保留原模型範圍。路面顏色與周邊草地為展示示意。此道路不包含在共用 GLB 或地圖圖層內。
+
 ## lamour.glb（舊版輕量檔）
 
 

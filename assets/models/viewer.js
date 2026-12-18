@@ -24,21 +24,50 @@ sun.shadow.bias = -0.00011;
 sun.shadow.radius = 2;
 const hemi = new T.HemisphereLight(0xfffdff, 0xb3bacd, 2.3);
 sc.add(hemi);
-// The public viewer extends the sloping streets beyond the survey boundary.
-// Keep this illustrative context out of the georeferenced map layer.
-const outline = [
-    [-7, 30.1],
-    [10.9, 46.6],
-    [11.5, 46.6],
-    [13.5, 44.8],
-    [14.1, 44.8],
-    [25.5, 52.2],
-    [32.1, 42],
-    [32.7, 42],
-    [36.3, 44.2],
-    [40.4, 45.2],
-    [45.8, 37.2],
-    [47.1, 36.8],
+// Rear asphalt from 20260709-Rey-SKP, group 537, [Blacktop Old 02].
+// The 27 coplanar faces share this perimeter (plan X, Y, elevation in metres).
+// Keep the modelled ends of all three branches and the jog at the playground.
+const roadEdge = [
+    [-6.95135, 29.99035, -1.41426],
+    [-4.21632, 32.52971, -1.82758],
+    [2.83035, 39.07140, -2.89244],
+    [6.80590, 42.76206, -3.49320],
+    [11.24280, 46.87863, -4.16355],
+    [11.58095, 46.57626, -4.18006],
+    [11.95513, 46.24166, -4.19833],
+    [13.82759, 44.56733, -4.28975],
+    [16.83200, 46.58628, -4.70054],
+    [18.44703, 47.65331, -4.92033],
+    [22.37405, 50.28829, -5.45704],
+    [22.79920, 50.57356, -5.51515],
+    [24.86287, 51.95825, -5.79719],
+    [25.26319, 52.22686, -5.85190],
+    [25.52324, 52.40135, -5.88744],
+    [25.54152, 52.37222, -5.88762],
+];
+const roadOutside = [
+    [-6.94176, 29.94878, -1.41288],
+    [-8.05657, 28.91411, -1.24443],
+    [-42.88369, 8.12738, 3.37052],
+    [-43.90710, 9.84570, 3.37541],
+    [-44.91970, 11.57047, 3.37886],
+    [-10.46309, 32.13605, -1.18699],
+    [8.31867, 49.56767, -4.02495],
+    [-41.05702, 93.72098, -1.61427],
+    [-35.77827, 99.67085, -2.47087],
+    [14.56680, 54.65070, -4.92887],
+    [85.90849, 102.42490, -14.67385],
+    [89.50591, 95.20618, -14.62489],
+    [29.45828, 54.99509, -6.42263],
+];
+const lotSides = [
+    // Meet the rear parking slab inside its edge, above the underside.
+    [32.0923, 41.9693, -5.63],
+    [32.6818, 41.9753, -5.63],
+    [36.3053, 44.1851, -5.63],
+    [40.4058, 45.1795, -5.63],
+    [45.8097, 37.1572, -5.63],
+    [46.9546, 36.8282, -5.63],
     [33.9, 26.4],
     [31.7, 24.6],
     [31.5, 24],
@@ -47,30 +76,43 @@ const outline = [
     [26.6, -2.5],
     [0, 0],
 ];
-const verge = new T.Shape(outline.map(([x, y]) => new T.Vector2(x, y)));
-const outer = new T.Shape(
-    [
-        [-296, -296],
-        [-296, 296],
-        [296, 296],
-        [296, -296],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-);
-outer.holes.push(verge);
-const skirt = new T.ShapeGeometry(outer);
 const bearing = (52.25 * Math.PI) / 180;
 function grade(x, y) {
     const front = -0.064 * x;
     const fall = Math.max(0, y - 4) * 0.098;
     return T.MathUtils.clamp(front - fall, -5.64, 0.18);
 }
-// Street height is measured relative to 1F rather than the foot of the retaining wall.
-const points = skirt.attributes.position;
-for (let i = 0; i < points.count; i++) {
-    const x = points.getX(i),
-        y = points.getY(i);
-    points.setXYZ(i, x - 15.65, y - 20.7, grade(x, y) + 0.65);
+// Cut the lot and road out of the surroundings together. Sharing the road
+// perimeter keeps the sloping asphalt flush with the terrain on both sides.
+const positions = [];
+const indices = [];
+const asphalt = [];
+function surface(perimeter, hole = [], isAsphalt = false) {
+    const offset = positions.length / 3;
+    const xy = ([x, y]) => new T.Vector2(x, y);
+    const triangles = T.ShapeUtils.triangulateShape(perimeter.map(xy), hole.length ? [hole.map(xy)] : []);
+    for (const [x, y, z] of [...perimeter, ...hole]) {
+        positions.push(x - 15.65, y - 20.7, z === undefined ? grade(x, y) + 0.65 : z + 1);
+        asphalt.push(Number(isAsphalt));
+    }
+    for (const [a, b, c] of triangles) indices.push(offset + a, offset + b, offset + c);
 }
+surface(
+    [[-296, -296], [-296, 296], [296, 296], [296, -296]],
+    [roadEdge[0], ...roadOutside, roadEdge.at(-1), ...lotSides],
+);
+surface([...roadEdge, ...roadOutside.slice().reverse()], [], true);
+// The GLB slab is inset from the paving and the road drops below it at
+// the low corner. Lap the terrain under the paving, keeping the asphalt fixed.
+const underPaving = roadEdge
+    .slice(1)
+    .reverse()
+    .map(([x, y]) => [x, y - 0.5, -5.615]);
+surface([...roadEdge, lotSides[0], ...underPaving]);
+const skirt = new T.BufferGeometry();
+skirt.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+skirt.setAttribute('isAsphalt', new T.Float32BufferAttribute(asphalt, 1));
+skirt.setIndex(indices);
 skirt.computeVertexNormals();
 const ground = new T.Mesh(skirt, new T.MeshStandardMaterial({ roughness: 0.98, side: T.DoubleSide }));
 ground.rotation.order = 'YXZ';
@@ -79,13 +121,13 @@ ground.rotation.y = Math.PI / 2 - bearing;
 ground.receiveShadow = true;
 ground.material.onBeforeCompile = (shader) => {
     shader.vertexShader =
-        'varying vec2 planXY;\n' +
+        'attribute float isAsphalt; varying float rearRoad; varying vec2 planXY;\n' +
         shader.vertexShader.replace(
             '#include <begin_vertex>',
-            '#include <begin_vertex>\nplanXY=position.xy+vec2(15.65,20.70);',
+            '#include <begin_vertex>\nrearRoad=isAsphalt; planXY=position.xy+vec2(15.65,20.70);',
         );
     shader.fragmentShader =
-        'varying vec2 planXY;\n' +
+        'varying float rearRoad; varying vec2 planXY;\n' +
         shader.fragmentShader.replace(
             '#include <color_fragment>',
             `#include <color_fragment>
@@ -100,7 +142,8 @@ ground.material.onBeforeCompile = (shader) => {
  vec3 pavement = vec3(.57,.54,.49)*(.94+.08*n);
  vec3 road = mix(asphalt,pavement,smoothstep(3.92,4.06,street));
  road += vec3(.26)*(1.-smoothstep(.02,.10,abs(street-3.8)));
- diffuseColor.rgb *= mix(road,turf,smoothstep(5.6,5.9,street));
+ vec3 surroundings = mix(road,turf,smoothstep(5.6,5.9,street));
+ diffuseColor.rgb *= mix(surroundings,asphalt,rearRoad);
  `,
         );
 };
