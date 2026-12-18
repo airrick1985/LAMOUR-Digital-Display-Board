@@ -1,4 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.
@@ -28,7 +29,7 @@ vec3 environment(vec3 ray, float height, float blur) {
     sky = mix(sky,vec3(.97,.99,1.),smoothstep(.49,.82,clouds)*.58);
     vec3 blocks = mix(city*1.18,sky*(.59+city*.63),cityLight);
     vec3 daylight = mix(blocks,garden*1.37,treeLine);
-    vec3 dusk = mix(blocks*vec3(.10,.15,.28),garden*vec3(.09,.12,.19),treeLine);
+    vec3 dusk = mix(blocks*vec3(.22,.22,.24),garden*vec3(.09,.12,.19),treeLine);
     float glint = pow(max(0.,dot(ray,xsSun)), 400. / (1. + blur * 4.));
     daylight += vec3(1.,.80,.54) * glint * smoothstep(.0,.1,xsSun.y) * 1.45;
     return mix(daylight,dusk,xsNight);
@@ -84,10 +85,27 @@ surroundings += .095 * exp(-abs(rim-.018)*224.);
     #endif
     vec3 interior = .44*(outgoingLight-totalEmissiveRadiance) + totalEmissiveRadiance*.82;
     #ifdef XS_LOBBY
-        interior *= 1. - .60*xsNight*smoothstep(4.,5.,xsPosition.y);
+        float floorGlow = smoothstep(.05,2.66,xsPosition.y);
+        interior *= 1. + xsNight*(.06+.31*floorGlow-.54*smoothstep(4.,5.,xsPosition.y));
+        interior += xsNight*vec3(.32,.145,.047)*exp(-abs(xsPosition.y-3.8)*.68);
+    #else
+        // Let the balcony lighting lead. Keep residential windows subdued.
+        vec3 unlit = .17*(outgoingLight-totalEmissiveRadiance);
+        float level = floor((xsPosition.y-5.1)/3.1);
+        float occupied = .04+.11*pow(.5+.5*cos(level*2.4),3.);
+        interior = mix(interior,unlit+totalEmissiveRadiance*occupied,xsNight);
     #endif
 #endif
 outgoingLight = ((1.-coat)*interior + coat*surroundings*tint + totalSpecular*.6)*seal;
+#ifdef XS_GUARD
+    // Light through the centre balconies, reflected blue hour on the outer panes.
+    float a = radians(52.25);
+    float x = dot(xsPosition.xz,vec2(sin(a),-cos(a)));
+    float depth = dot(xsPosition.xz,vec2(cos(a),sin(a)));
+    float central = (1.-smoothstep(2.61,2.8,abs(x)))*smoothstep(12.,13.,depth);
+    float curtain = .69+.31*texture2D(map,vMapUv).r;
+    outgoingLight += xsNight*vec3(.37,.256,.177)*central*curtain*seal;
+#endif
 `;
 
 // Periodic multi-scale height field. R/G store signed slopes, B the height.
@@ -140,6 +158,12 @@ vec3 refl=reflect(-eyeRay,metalN);
 float edgeLight=pow(1.-abs(dot(eyeRay,metalN)),3.);
 vec3 imageLight=environment(refl,xsPosition.y,3.0);
 outgoingLight += imageLight*diffuseColor.rgb*(.31+.53*edgeLight);
+#ifdef XS_CROWN
+    // Fade amber uplight along the gold fins from the roof terrace.
+    float rise = max(0.,xsPosition.y-48.78);
+    float graze = .34+.66*abs(dot(metalN.xz,vec2(.791,-.612)));
+    outgoingLight += xsNight*(vec3(1.55,.76,.255)*exp(-rise*.39)*graze-totalEmissiveRadiance);
+#endif
 `;
 
 // Brushed conductive finish on the entry only. The front and two rolled edge
@@ -248,38 +272,7 @@ export function finishExterior(root, urls) {
         const windowPane = guard || front || name === 'Insulated glass' || name === 'Interior glass';
         const bronze = ['Champagne bronze', 'Bronze blades', 'Crown uplight', 'Aluminium'].includes(name);
         const rose = name === 'Rose gold entrance';
-        // Low-glare balcony lights on the 3.10 m front bays. Resolve the fixtures
-        // in plan space so the light pools remain fixed during orbit and map tilt.
-        if (name === 'Graphite tile' || name === 'Ivory ceramic') {
-            m.customProgramCacheKey = () => 'lamour-balcony';
-            m.onBeforeCompile = (shader) => {
-                shader.uniforms.xsNight = uniforms.xsNight;
-                shader.vertexShader =
-                    'varying vec3 localPoint;\n' +
-                    shader.vertexShader.replace(
-                        '#include <begin_vertex>',
-                        '#include <begin_vertex>\nlocalPoint=position;',
-                    );
-                shader.fragmentShader =
-                    'uniform float xsNight; varying vec3 localPoint;\n' +
-                    shader.fragmentShader.replace(
-                        '#include <opaque_fragment>',
-                        `
-                    vec2 en = vec2(localPoint.x,-localPoint.z);
-                    float a=radians(52.25);
-                    vec2 p=vec2(dot(en,vec2(sin(a),cos(a))),dot(en,vec2(-cos(a),sin(a))))+vec2(15.65,20.70);
-                    float h=localPoint.y;
-                    float fall=mod(8.33-h,3.1);
-                    float width=.38+.32*fall;
-                    vec2 w=min(abs(p.x-vec2(4.05,8.32)),abs(p.x-vec2(22.17,27.82)));
-                    float r=min(min(w.x,w.y),abs(p.x-16.5)*.44)/width;
-                    float wash=exp(-r*r-.94*fall)*smoothstep(5.4,6.6,p.y)*(1.-smoothstep(9.1,9.9,p.y));
-                    outgoingLight+=xsNight*vec3(.64,.32,.109)*wash*step(5.3,h)*step(h,48.8);
-                    #include <opaque_fragment>
-                `,
-                    );
-            };
-        }
+        lightSurfaces(m, uniforms.xsNight);
         if (!windowPane && !bronze && !rose) return;
         if (guard) {
             m.transparent = true;
@@ -290,7 +283,8 @@ export function finishExterior(root, urls) {
         if (rose) trim = o;
         const projected = front || rose ? entry : mirrorUniforms();
         if (front) mirrors.front = { mesh: o, ...projected };
-        const kind = rose ? 'rose' : front ? 'front' : guard ? 'guard' : bronze ? 'metal' : 'window';
+        const crown = name === 'Crown uplight';
+        const kind = crown ? 'crown' : rose ? 'rose' : front ? 'front' : guard ? 'guard' : bronze ? 'metal' : 'window';
         m.customProgramCacheKey = () => 'lamour-' + kind;
         m.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, uniforms, projected);
@@ -300,7 +294,7 @@ export function finishExterior(root, urls) {
                     '#include <begin_vertex>',
                     '#include <begin_vertex>\nxsPosition=position;',
                 );
-            const defines = guard ? '#define XS_GUARD\n' : front ? '#define XS_LOBBY\n' : '';
+            const defines = crown ? '#define XS_CROWN\n' : guard ? '#define XS_GUARD\n' : front ? '#define XS_LOBBY\n' : '';
             shader.fragmentShader =
                 defines +
                 optics +
@@ -311,6 +305,7 @@ export function finishExterior(root, urls) {
         };
         m.needsUpdate = true;
     });
+    const lamps = balconyLights(root, uniforms);
     const eye = new THREE.Vector4();
     return {
         ready,
@@ -322,6 +317,7 @@ export function finishExterior(root, urls) {
         },
         theme(night) {
             uniforms.xsNight.value = Number(night);
+            lamps.visible = night > 0;
         },
         update(camera, seconds, map = false) {
             root.updateWorldMatrix(true, false);
@@ -333,6 +329,9 @@ export function finishExterior(root, urls) {
             root.worldToLocal(uniforms.xsEye.value);
         },
         dispose() {
+            lamps.removeFromParent();
+            lamps.geometry.dispose();
+            lamps.material.dispose();
             for (const tex of [noise, uniforms.xsCity.value, uniforms.xsTrees.value]) tex?.dispose();
         },
     };

@@ -1,6 +1,6 @@
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=4';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=5';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -139,19 +139,35 @@ const sky = new T.Mesh(
    vec2 uv=d.xz/(.19+max(d.y,0.))*.34;
    float c=texture2D(clouds,uv).b*.68+texture2D(clouds,uv*3.1).b*.32;
    vec3 blue=mix(vec3(.85,.92,.98),vec3(.14,.41,.74),pow(h,.68));
-   vec3 evening=mix(vec3(.105,.126,.22),vec3(.004,.013,.047),pow(h,.48));
+   // Soft western afterglow below a deep blue sky, fixed to the world during orbit.
+   float west = pow(max(0.,dot(d,normalize(vec3(-1.,0.,-.19)))),8.);
+   float altitude = max(0.,d.y);
+   float low = exp(-altitude*18.);
+   vec3 evening = mix(vec3(.001,.004,.014),vec3(.042,.148,.33),exp(-altitude*7.8));
+   evening += low*vec3(.115,.115,.118);
+   evening += west*(low*vec3(1.19,.71,.30)+vec3(.037,.139,.30)*exp(-altitude*6.8));
+   float wisps = texture2D(clouds,vec2(a*7.,d.y*10.+sin(a*37.699)*.24)).b;
+   evening *= 1.+(wisps-.5)*.55*west;
+   evening += vec3(.12,.061,.031)*west*smoothstep(.54,.77,wisps)*exp(-9.*altitude);
    float haze=smoothstep(.52,.81,c)*.39*smoothstep(.0,.17,h);
-   vec3 color=mix(mix(blue,vec3(1.),haze),evening*(1.+haze*.55),dusk);
+   vec3 color=mix(mix(blue,vec3(1.),haze),evening*(1.+haze*.25),dusk);
    float toward=max(0.,dot(d,sunlight));
    float horizon=warmth*(1.-dusk)*pow(1.-h,2.);
    color=mix(color,vec3(1.,.47,.20),horizon*(.24+.58*pow(toward,5.)));
    color+=vec3(1.,.81,.51)*smoothstep(0.,.035,sunlight.y)*
           (.42*pow(toward,65.)+1.2*smoothstep(.99996,.99999,toward));
-   vec3 trees=texture2D(forest,vec2(a*6.+.421,.531+d.y*2.95),0.).rgb;
-   vec3 distant=mix(vec3(.085,.14,.083),vec3(.018,.024,.044),dusk);
-   float hazeBand=smoothstep(-.04,.012,d.y);
-   trees=mix(distant,trees*vec3(.72,.88,.71)*mix(1.24,.112,dusk),hazeBand);
-   color=mix(color,trees,garden*(1.-smoothstep(.008,.065,d.y)));
+   vec3 trees = texture2D(forest,vec2(a*6.+.421,.531+d.y*2.95)).rgb;
+   float hazeBand = smoothstep(-.04,.012,d.y);
+   trees = mix(vec3(.085,.14,.083),trees*vec3(.72,.88,.71)*1.24,hazeBand);
+   color = mix(color,trees,garden*(1.-smoothstep(.008,.065,d.y))*(1.-dusk));
+   // Two staggered rows keep the photographed sky out of the night skyline.
+   float front = texture2D(forest,vec2(a*13.+.421,.485+d.y*8.5)).g;
+   float back = texture2D(forest,vec2(a*17.+.03,.468+d.y*7.5)).g;
+   float canopy = 1.-smoothstep(.036,.22,min(front,back));
+   float edge = .017+.018*texture2D(clouds,vec2(a*15.,.28)).b;
+   float silhouette = mix(1.,canopy,smoothstep(.007,.02,d.y))*(1.-smoothstep(edge,edge+.002,d.y));
+   vec3 leaves = vec3(.006,.014,.01)*(.78+min(.78,4.*front));
+   color = mix(color,leaves,silhouette*dusk*smoothstep(0.,.97,garden));
    gl_FragColor=vec4(color,1.);
    #include <colorspace_fragment>
  }`,
@@ -168,10 +184,10 @@ const plan = (x, y, z) =>
         -x * Math.cos(bearing) - y * Math.sin(bearing),
     );
 const gardenLights = [
-    [-3.55, -14.4, 2.6, 13],
-    [3.35, -14.4, 2.6, 13],
-    [-8.3, -16.6, 1.1, 19],
-    [6.7, -17.0, 1.35, 21],
+    [-3.13, -15.78, 2.85, 1.5],
+    [3.03, -15.78, 2.85, 1.5],
+    [-8.3, -17.1, 1.25, 10],
+    [6.7, -17.0, 1.35, 12],
     [10.55, 18.5, -2.4, 16],
     [1.2, 18.4, -1.7, 20],
     [14.6, -17.8, 0.85, 18],
@@ -301,7 +317,7 @@ const draw = () => {
         e = (Math.min(88, el + portrait * 14) * Math.PI) / 180;
     const d = dist * (focus === 6 ? 1 + portrait * 0.18 : Math.max(1, (focus === 4 ? 0.64 : 0.73) / aspect));
     const k = Math.min(lift, d * 0.27);
-    const [x, y] = { 4: [-0.28, -13.7], 5: [1, 0], 6: [7.95, 20.6], 7: [-7.6, -18.45] }[focus] || [0, 0];
+    const [x, y] = { 4: [-0.03, -13.7], 5: [1, 0], 6: [7.95, 20.6], 7: [-7.6, -18.45] }[focus] || [0, 0];
     const target = plan(x, y, cy - k + intro * 1.2);
     cam.position
         .set(d * Math.cos(e) * Math.sin(a), d * Math.sin(e), -d * Math.cos(e) * Math.cos(a))
@@ -354,12 +370,12 @@ function illuminate(light) {
     skyParams.warmth.value = warmth;
     skyParams.dusk.value = dusk;
     for (const { lamp, power } of gardenLights) lamp.intensity = power * dusk;
-    forestEdge.set(0x52684e).lerp(new T.Color(0x242b3b), dusk);
+    forestEdge.set(0x52684e).lerp(new T.Color(0x17231e), dusk);
     horizon
         .set(0xedf4fd)
         .lerp(new T.Color(0xffd9b3), warmth * 0.63)
         .lerp(new T.Color(0x495174), dusk);
-    ground.material.color.set(0xe0e1df).lerp(new T.Color(0x6d768b), dusk);
+    ground.material.color.set(0xe0e1df).lerp(new T.Color(0x8994a8), dusk);
     r.shadowMap.needsUpdate = true;
     draw();
 }
@@ -424,7 +440,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=4');
+        : await loader.loadAsync('./lamour-exterior.glb?v=5');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
