@@ -1,5 +1,5 @@
 import { createSky } from './sky.js';
-import { freeCamera } from './free-camera.js';
+import { freeCamera } from './free-camera.js?v=4';
 import { photoMode } from './photo-mode.js';
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js?v=2';
@@ -265,7 +265,39 @@ reducedMotion.addEventListener('change', () => {
     if (reducedMotion.matches) setOrbit(false);
 });
 
+const boomButton = document.querySelector('#boom');
+let arm, cabinet, boomAxis, boomTap;
+let raised = false, progress = 0, lastMotion = 0;
+function toggleBarrier() {
+    if (!arm) return;
+    raised = !raised;
+    boomButton.textContent = raised ? '放下欄杆' : '升起欄杆';
+    lastMotion = performance.now();
+}
+boomButton.onclick = toggleBarrier;
+function moveBarrier(ms) {
+    if (!arm || progress === Number(raised)) return;
+    const step = reducedMotion.matches ? 1 : Math.max(0, ms - lastMotion) / 1150;
+    lastMotion = ms;
+    progress = T.MathUtils.clamp(progress + (raised ? step : -step), 0, 1);
+    const eased = progress * progress * (3 - 2 * progress);
+    arm.quaternion.setFromAxisAngle(boomAxis, eased * T.MathUtils.degToRad(88));
+    r.shadowMap.needsUpdate = true;
+    draw();
+}
+function hitsBarrier(e) {
+    if (!arm || !cabinet) return false;
+    const ray = new T.Raycaster();
+    ray.setFromCamera({ x: 2 * e.clientX / innerWidth - 1, y: 1 - 2 * e.clientY / innerHeight }, cam);
+    const hit = ray.intersectObjects([arm, cabinet], false)[0];
+    if (!hit) return false;
+    // Only test occlusion when the ray actually crosses the barrier.
+    ray.far = hit.distance;
+    return (ray.intersectObject(arm.parent)[0]?.distance ?? Infinity) >= hit.distance - .01;
+}
+
 function tick(ms) {
+    if (!document.hidden) moveBarrier(ms);
     if (flight.active && !document.hidden) flight.tick(ms);
     else if (autoOrbit && focus === 0 && !document.hidden) {
         if (orbitTime) {
@@ -287,6 +319,8 @@ let intro = 0,
     dist = 157,
     cy = 27,
     lift = 21;
+const garageView = 8;
+const motorcycleView = 9;
 const presets = [
     [117, 0, 170, 26, 22],
     [107, 34, 183, 21, 0],
@@ -296,6 +330,8 @@ const presets = [
     [93, 31, 90, 48, 0],
     [75, 30, 10.9, -3.25, 0],
     [57, 1, 15.8, 1.62, 0],
+    [142.25, 6, 15, 1.95, 0], // 停車場入口
+    [121, 32, 15.4, -4.15, 0], // 機車區
 ];
 let baseFov = cam.fov;
 function orbitCamera() {
@@ -305,19 +341,27 @@ function orbitCamera() {
     const portrait = focus === 6 ? T.MathUtils.clamp((0.89 - aspect) / 0.43, 0, 1) : 0;
     const a = ((az + intro * -4) * Math.PI) / 180,
         e = (Math.min(88, el + portrait * 14) * Math.PI) / 180;
-    const d = dist * (focus === 6 ? 1 + portrait * 0.18 : Math.max(1, (focus === 4 ? 0.64 : 0.73) / aspect));
+    const minAspect = focus === garageView ? 0.84 : focus === 4 ? 0.64 : 0.73;
+    const d = dist * (focus === 6 ? 1 + portrait * 0.18 : Math.max(1, minAspect / aspect));
     const k = Math.min(lift, d * 0.27);
-    const [x, y] = { 4: [-0.03, -13.7], 5: [1, 0], 6: [7.95, 20.6], 7: [-7.6, -18.45] }[focus] || [0, 0];
+    const [x, y] = {
+        4: [-0.03, -13.7],
+        5: [1, 0],
+        6: [7.95, 20.6],
+        7: [-7.6, -18.45],
+        [garageView]: [10.89, -14.35],
+        [motorcycleView]: [15.15, 23.05],
+    }[focus] || [0, 0];
     const target = plan(x, y, cy - k + intro * 1.2);
     cam.position
         .set(d * Math.cos(e) * Math.sin(a), d * Math.sin(e), -d * Math.cos(e) * Math.cos(a))
         .add(target);
-    cam.position.y = Math.max(focus === 6 ? -3.6 : 0.85, cam.position.y);
+    cam.position.y = Math.max(focus === 6 || focus === motorcycleView ? -3.6 : 0.85, cam.position.y);
     cam.lookAt(target);
     baseFov =
         focus === 6
             ? 43 + portrait * 25
-            : focus === 7
+            : focus === 7 || focus === garageView || focus === motorcycleView
               ? 36
               : focus === 4
                 ? 50.5 + intro * 27
@@ -334,8 +378,31 @@ function orbitCamera() {
             : 0;
     const viewHeight = innerHeight - inset;
     const scale = viewHeight / innerHeight;
-    cam.setViewOffset(innerWidth, viewHeight, 0, -sy * scale - inset, innerWidth, innerHeight);
+    // Keep the garage sign clear of the open solar panel on desktop.
+    const shift = focus === garageView && !photo.active && innerWidth >= 1024 ? panel.offsetWidth / 2 : 0;
+    cam.setViewOffset(innerWidth, viewHeight, shift, -sy * scale - inset, innerWidth, innerHeight);
     return d;
+}
+// A fixed close-up near plane cannot resolve millimetre offsets at tower
+// distances. Use the clearance to the whole site, not the orbit target, so
+// nearby balconies, trees and the garage stay visible in free flight.
+const siteBounds = new T.Box3();
+const terrainRay = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
+function updateDepthRange() {
+    const minNear = flight.active ? .055 : .14;
+    let near = Math.min(24, siteBounds.distanceToPoint(cam.position) * .1);
+    // The surrounding road extends beyond the GLB and reaches Y = 4.38 m.
+    // Only sample that low-poly surface when it can approach the near plane.
+    if (near > minNear && cam.position.y < 4.4 + 2 * near) {
+        terrainRay.ray.origin.set(cam.position.x, 5, cam.position.z);
+        const terrain = terrainRay.intersectObject(ground, false)[0];
+        if (terrain) near = Math.min(near, (cam.position.y - terrain.point.y) * .5);
+    }
+    near = Math.max(minNear, near);
+    if (cam.near !== near) {
+        cam.near = near;
+        cam.updateProjectionMatrix();
+    }
 }
 function draw() {
     if (!ready) return;
@@ -344,6 +411,7 @@ function draw() {
         flight.project();
     }
     const d = flight.active ? cam.position.length() : orbitCamera();
+    updateDepthRange();
     if (r.shadowMap.needsUpdate && d < 75) frame(0);
     mirrors();
     frame(performance.now() * 0.001);
@@ -375,6 +443,7 @@ function illuminate(light) {
 }
 function view(i) {
     focus = i;
+    boomButton.hidden = i !== motorcycleView || !arm;
     setOrbit(autoOrbit);
     document.body.classList.toggle('close', i === 4 || i === 3 || i >= 6);
     [az, el, dist, cy, lift] = presets[i];
@@ -410,19 +479,20 @@ function setUIHidden(hidden) {
         window.focus();
         hintTimer = setTimeout(() => { uiHint.hidden = true; }, 1700);
     }
-    // On small screens the open solar panel reserves part of the viewport.
-    if (!document.querySelector('#xs-panel').hidden && innerWidth <= 630) draw();
+    // Restore or remove the space reserved for the solar panel.
+    if (!document.querySelector('#xs-panel').hidden && (innerWidth <= 630 || focus === garageView)) draw();
 }
 hideUI.onclick = () => setUIHidden(true);
 window.addEventListener('keydown', (e) => {
     if (viewTools.hidden || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key !== 'h' && key !== 'p' && !(uiHidden && key === 'escape')) return;
+    if (key !== 'h' && key !== 'p' && key !== 'g' && !(uiHidden && key === 'escape')) return;
     if (e.target.isContentEditable || e.target.matches?.('textarea, select, input:not([type=range]):not([type=number])')) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
-    if (key === 'p') photo.capture();
+    if (key === 'g') toggleBarrier();
+    else if (key === 'p') photo.capture();
     else setUIHidden(!uiHidden);
 }, true);
 window.onresize = resize;
@@ -434,11 +504,16 @@ canvas.onpointerdown = (e) => {
         clearTimeout(restoreTimer);
         restoreTimer = null;
     } else takeControl();
+    boomTap = !uiHidden && !drag.size && e.button === 0 ? e : null;
     canvas.setPointerCapture(e.pointerId);
     drag.set(e.pointerId, e);
     if (flight.active) flight.down(e, drag.size);
 };
 canvas.addEventListener('pointerup', (e) => {
+    if (boomTap?.pointerId === e.pointerId) {
+        boomTap = null;
+        if (hitsBarrier(e)) toggleBarrier();
+    }
     if (tapStart?.pointerId !== e.pointerId) return;
     tapStart = null;
     restoreTimer = setTimeout(() => setUIHidden(false), 340);
@@ -448,6 +523,7 @@ const clamp = T.MathUtils.clamp;
 canvas.onpointermove = (e) => {
     const last = drag.get(e.pointerId);
     if (!last) return;
+    if (boomTap && Math.hypot(e.clientX - boomTap.clientX, e.clientY - boomTap.clientY) > 5) boomTap = null;
     if (uiHidden) {
         if (tapStart && Math.hypot(e.clientX - tapStart.clientX, e.clientY - tapStart.clientY) < 6) return;
         tapStart = null;
@@ -463,7 +539,7 @@ canvas.onpointermove = (e) => {
         const len = (p) => Math.max(6, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
         dist = clamp((dist * len(last)) / len(e), focus >= 6 ? 2 : focus === 4 ? 4 : 22, 260);
     } else if (e.shiftKey || e.buttons === 2) {
-        cy = clamp(cy + (e.clientY - last.clientY) * dist * 0.0006, focus === 6 ? -3.4 : 1.25, 55);
+        cy = clamp(cy + (e.clientY - last.clientY) * dist * 0.0006, focus === motorcycleView ? -4.55 : focus === 6 ? -3.4 : 1.25, 55);
         lift = 0;
     } else {
         az -= (e.clientX - last.clientX) * 0.32;
@@ -480,6 +556,7 @@ canvas.onwheel = (e) => {
     draw();
 };
 canvas.ondblclick = (e) => {
+    if (hitsBarrier(e)) return;
     if (!flight.active) view(0);
     else if (e.pointerType !== 'touch' && !e.sourceCapabilities?.firesTouchEvents) flight.approach(e);
 };
@@ -498,13 +575,22 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=15');
+        : await loader.loadAsync('./lamour-exterior.glb?v=26');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
+        if (m.name === 'Barrier cabinet') cabinet = o;
+        if (m.userData.boomPivot) {
+            arm = o;
+            const pivot = plan(...m.userData.boomPivot);
+            arm.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
+            arm.position.copy(pivot);
+            boomAxis = plan(...m.userData.boomDirection, 0).cross(cam.up).normalize();
+        }
         if (m.userData.lamourGlow)
             lights.push([m, m.emissive.clone(), new T.Color().fromArray(m.userData.lamourGlow)]);
     });
+    siteBounds.setFromObject(gl.scene);
     sc.add(gl.scene);
     exterior = finishExterior(gl.scene, { sky: backdrop });
     await exterior.ready;

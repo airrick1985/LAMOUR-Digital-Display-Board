@@ -8,7 +8,7 @@ const bindings = {
 const clamp = T.MathUtils.clamp;
 const floorMaterials = new Set([
     'Pale granite', 'Paired stone inserts', 'Court pavers', 'Gate fan setts', 'Plaza setts',
-    'Stone inlay', 'Granite promenade', 'Lawn', 'Timber slats', 'Gate paving', 'Play court', 'Basalt',
+    'Stone inlay', 'Granite promenade', 'Motorcycle paving', 'Lawn', 'Timber slats', 'Gate paving', 'Play court', 'Basalt',
 ]);
 
 // The orbit state is kept by the viewer, so leaving flight restores even a
@@ -26,7 +26,6 @@ export function freeCamera(cam, canvas, draw, changeMode) {
     let radius;
     let scene, active = false, speed = 1, prev = 0, trip, tap;
     const limit = Math.PI / 2 - .002;
-    const near = cam.near;
     const speeds = [['慢速', .3], ['中速', 1], ['快速', 3]];
 
     function resetInput() {
@@ -56,10 +55,7 @@ export function freeCamera(cam, canvas, draw, changeMode) {
             position.copy(home);
             facing.copy(homeRotation);
             cam.clearViewOffset();
-            cam.near = .055;
             if (!$('xs-panel').hidden) document.querySelector('.xs-toggle').click();
-        } else {
-            cam.near = near;
         }
         changeMode();
         (on ? $('leave') : start).focus({ preventScroll: true });
@@ -179,7 +175,11 @@ export function freeCamera(cam, canvas, draw, changeMode) {
             }
             if (position.y < 5) {
                 down.ray.origin.set(position.x, 5, position.z);
-                const floor = down.intersectObjects(floors, false)[0];
+                // The courtyard slab spans the basement passage. Below it,
+                // follow the ramp or basement floor instead of jumping upstairs.
+                const floor = down.intersectObjects(floors, false).find(({ object, point }) =>
+                    object.material.name !== 'Court pavers' || point.y <= position.y + 1
+                );
                 if (floor) position.y = Math.max(position.y, floor.point.y + .24);
             }
             position.y = clamp(position.y, -4.48, Math.max(340, home.y));

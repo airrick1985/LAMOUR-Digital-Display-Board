@@ -44,7 +44,7 @@ const CONFIG = {
     //   url 設為 null（或網址加 ?model=none）會改顯示程式內建的示意量體。
     //   要換別的模型或微調位置：網址加 ?tune=1 會出現校正滑桿，調好後把數值抄回這裡。
     model: {
-        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour-exterior.glb?v=15'),  // 換同名模型時把 v 加 1
+        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour-exterior.glb?v=26'),  // 換同名模型時把 v 加 1
         headingDeg: num('heading', 0),    // 模型轉向（從正北順時針，度）
         offsetEast: num('east', -34.21),  // 相對 site 座標往東平移（公尺，負值＝往西）
         offsetNorth: num('north', 9.29),  // 往北平移（公尺）
