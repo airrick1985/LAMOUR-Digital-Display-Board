@@ -6,70 +6,12 @@
   "scripts": {
     "dev": "npx serve .",
     "generate-icons": "node scripts/generate-pwa-icons.js",
-    "deploy": "git add . && git commit -m \"發布網站更新\" && git push origin main",
-    "electron": "electron electron/main.js",
-    "electron-dev": "concurrently \"npm run dev\" \"wait-on http://localhost:3000 && npm run electron\"",
-    "electron-build": "electron-builder --dir",
-    "electron-build-win": "electron-builder --win nsis portable --publish never",
-    "electron-pack": "electron-builder --win portable --publish never && node scripts/rename-exe.js"
+    "deploy": "git add . && git commit -m \"發布網站更新\" && git push origin main"
   },
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "electron": "^41.2.0",
-    "electron-builder": "^26.8.1",
     "sharp": "^0.34.5"
-  },
-  "build": {
-    "appId": "com.lamourddb.app",
-    "productName": "富宇樂慕",
-    "asar": false,
-    "extraMetadata": {
-      "main": "electron/main.js"
-    },
-    "directories": {
-      "buildResources": "."
-    },
-    "files": [
-      "electron/main.js",
-      "electron/preload.js",
-      "*.html",
-      "css/**/*",
-      "js/**/*",
-      "assets/**/*",
-      "favicon.ico",
-      "app-icon-256.png",
-      "manifest.json",
-      "sw.js"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "app-icon-256.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "富宇樂慕",
-      "installerIcon": "app-icon-256.png",
-      "uninstallerIcon": "app-icon-256.png"
-    },
-    "portable": {
-      "artifactName": "富宇樂慕-${version}-portable.exe"
-    }
   }
 }

@@ -1,10 +1,5 @@
 # Cloudflare Pages 快取規則（GitHub Pages 會忽略此檔）
-# HTML / JS / CSS / manifest：每次向 CDN 確認（未變更回 304），發布後現場立即更新
+# 全站所有檔案（含 assets/ 的圖片、影片、3D 模型）：每次向 CDN 確認，
+# 未變更回 304、不重新下載；發布後用戶下次開啟就是最新版
 /*
   Cache-Control: public, max-age=0, must-revalidate
-
-# 圖片 / 影片 / 音樂：瀏覽器快取 1 天（原檔名覆蓋換圖時，最多 1 天後更新）
-# Cloudflare 會把多條命中規則的 Cache-Control 串接，故先移除上面 /* 給的值再設定
-/assets/*
-  ! Cache-Control
-  Cache-Control: public, max-age=86400
