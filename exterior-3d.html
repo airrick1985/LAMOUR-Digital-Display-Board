@@ -199,7 +199,7 @@
             const model = document.getElementById('ext3dModel');
             const back = model.querySelector('.ext3d-model-back');
             function closeOnEscape(e) {
-                if (e.key !== 'Escape' || e.repeat || e.target.ownerDocument?.body?.classList.contains('flying')) return;
+                if (e.key !== 'Escape' || e.repeat || e.target.ownerDocument?.body?.matches('.flying, .picking, .unit-chosen')) return;
                 e.preventDefault();
                 e.stopPropagation();
                 model.close();
@@ -211,7 +211,7 @@
                 frame.id = 'ext3dFrame';
                 frame.dataset.scene = 'building';
                 frame.dataset.night = String(dayNightSlide.classList.contains('night'));
-                frame.src = 'assets/models/viewer.html?v=30';
+                frame.src = 'assets/models/viewer.html?v=50';
                 const status = model.querySelector('.ext3d-loading');
                 status.textContent = '載入互動模型';
                 model.classList.add('is-loading');

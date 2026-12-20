@@ -1,5 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
-import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=6';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=7';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.
@@ -78,7 +78,8 @@ surroundings += .095 * exp(-abs(rim-.018)*224.);
 #ifdef XS_GUARD
     float coat = .46 + .46*fresnel + .07*(1.-incidence);
     vec3 tint = vec3(.67,.81,1.);
-    diffuseColor.a = mix(.77,.98,1.-incidence);
+    // Clear when looked at straight on, so the balcony shows behind it.
+    diffuseColor.a = mix(.4,.92,pow(1.-incidence,1.4));
     vec3 interior = outgoingLight*.39;
 #else
     float coat = .32 + .59*fresnel + .08*(1.-incidence);
@@ -166,10 +167,11 @@ float edgeLight=pow(1.-abs(dot(eyeRay,metalN)),3.);
 vec3 imageLight=environment(refl,xsPosition.y,3.0);
 outgoingLight += imageLight*diffuseColor.rgb*(.31+.53*edgeLight);
 #ifdef XS_CROWN
-    // Fade amber uplight along the gold fins from the roof terrace.
+    // Fade the uplight along the fins from the roof terrace. It reads amber on
+    // gold and a paler warm white on silver.
     float rise = max(0.,xsPosition.y-48.78);
     float graze = .34+.66*abs(dot(metalN.xz,vec2(.791,-.612)));
-    outgoingLight += xsNight*(vec3(1.55,.76,.255)*exp(-rise*.39)*graze-totalEmissiveRadiance);
+    outgoingLight += xsNight*(XS_CROWN*exp(-rise*.39)*graze-totalEmissiveRadiance);
 #endif
 `;
 
@@ -204,6 +206,8 @@ float brushed = texture2D(map,vMapUv).r;
 // Broad brushed faces are less reflective than the narrow polished bevels.
 float sill = smoothstep(4.12,5.25,xsPosition.y);
 float recess = mix(.78,.88,sill);
+// Only the canopy catches the sun. The portal behind it reads as dark bronze.
+recess *= mix(.45,1.12,smoothstep(13.9,14.2,dot(xsPosition.xz,vec2(.612,.791))));
 // Occlusion at the door head, canopy soffit and upper reveal.
 float head = min(abs(xsPosition.y-4.02),abs(xsPosition.y-7.657));
 if (xsPosition.y < 4.97) head = min(head,4.97-xsPosition.y);
@@ -254,9 +258,9 @@ export function finishExterior(root, urls) {
     const entry = mirrorUniforms();
     const bump = {
         'Honed stone': 0.32,
-        'Ivory ceramic': 0.19,
+        'Ivory ceramic': 0.1,
         'Graphite tile': 0.27,
-        'Fluted spandrel': 0.26,
+        'Fluted spandrel': 0.27,
         'Granite promenade': 0.48,
         'Roof pavers': 0.35,
         Basalt: 0.47,
@@ -283,7 +287,7 @@ export function finishExterior(root, urls) {
         const front = name === 'Lobby glazing',
             guard = name === 'Smoked balustrade';
         const windowPane = guard || front || name === 'Insulated glass' || name === 'Interior glass';
-        const bronze = ['Champagne bronze', 'Bronze blades', 'Crown uplight', 'Aluminium'].includes(name);
+        const bronze = ['Champagne bronze', 'Bronze blades', 'Crown uplight', 'Crown silver', 'Aluminium', 'Balcony door'].includes(name);
         const rose = name === 'Rose gold entrance';
         lightSurfaces(m, uniforms.xsNight);
         if (!windowPane && !bronze && !rose) return;
@@ -296,8 +300,8 @@ export function finishExterior(root, urls) {
         if (rose) trim = o;
         const projected = front || rose ? entry : mirrorUniforms();
         if (front) mirrors.front = { mesh: o, ...projected };
-        const crown = name === 'Crown uplight';
-        const kind = crown ? 'crown' : rose ? 'rose' : front ? 'front' : guard ? 'guard' : bronze ? 'metal' : 'window';
+        const crown = { 'Crown uplight': 'vec3(1.55,.76,.255)', 'Crown silver': 'vec3(1.4,.92,.56)' }[name];
+        const kind = crown ? name : rose ? 'rose' : front ? 'front' : guard ? 'guard' : bronze ? 'metal' : 'window';
         m.customProgramCacheKey = () => (sky ? 'lamour-sky-' : 'lamour-') + kind;
         m.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, uniforms, projected);
@@ -307,7 +311,7 @@ export function finishExterior(root, urls) {
                     '#include <begin_vertex>',
                     '#include <begin_vertex>\nxsPosition=position;',
                 );
-            const defines = crown ? '#define XS_CROWN\n' : guard ? '#define XS_GUARD\n' : front ? '#define XS_LOBBY\n' : '';
+            const defines = crown ? `#define XS_CROWN ${crown}\n` : guard ? '#define XS_GUARD\n' : front ? '#define XS_LOBBY\n' : '';
             shader.fragmentShader =
                 defines +
                 (sky ? '#define XS_OPEN_SKY\n' + sky.shader + '\n' : '') +
@@ -360,11 +364,12 @@ export function setSunlight({ sun, hemi, exterior }, light, map = false) {
     exterior.theme(dusk);
     if (map) direction.set(east, north, up);
     sun.position.copy(sun.target.position).addScaledVector(direction, 200);
-    sun.intensity = strength;
+    // Contrast of sun and shade as on view 01L.
+    sun.intensity = strength * 1.5;
     sun.color.set(0xfff3e0).lerp(new THREE.Color(0xff9755), warmth);
-    hemi.intensity = 1.74 - dusk * 0.76;
+    hemi.intensity = 1.38 - dusk * 0.4;
     hemi.color
-        .set(0xfffdff)
+        .set(0xf1f5ff)
         .lerp(new THREE.Color(0xffdec4), warmth * 0.36)
         .lerp(new THREE.Color(0xcad8ff), dusk);
 }

@@ -87,7 +87,7 @@ export function lightSurfaces(material, night) {
     const name = material.name;
     const planted = material.alphaTest > 0 || name === 'Bark';
     if (!planted && !['Ivory ceramic', 'Stone reveal', 'Honed stone', 'Graphite tile',
-        'Fluted spandrel', 'Granite promenade', 'Basalt', 'Pale granite', 'Planter granite',
+        'Fluted spandrel', 'Aluminium cladding', 'Granite promenade', 'Basalt', 'Pale granite', 'Planter granite',
         'Court pavers', 'Ramp cladding', 'Pebble bed', 'Stone inlay'].includes(name)) return;
     material.customProgramCacheKey = () => planted ? 'lamour-garden' : 'lamour-stone';
     material.onBeforeCompile = (shader) => {

@@ -1,0 +1,28 @@
+Furniture models in floor.glb, with their texture asset.webp
+
+Source:   Amazon Berkeley Objects (ABO) Dataset
+          https://amazon-berkeley-objects.s3.amazonaws.com/index.html
+Credit:   Amazon.com (data, images and 3D models)
+Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+          https://creativecommons.org/licenses/by/4.0/
+Changes:  simplified, resized, recoloured, and combined into one texture with baked shading
+
+B07BW8MJQT  sectional sofa       homes A1, A8
+B07K8Z4VGB  sectional sofa       homes A2, A5, A7
+B075NP5K3L  three-seat sofa      homes A3, A6
+B07QBQCG6J  chair                dining tables, island, desks and dressing tables
+B07K7M4X4T  wooden coffee table  homes A1, A2, A5, A7, A8
+B07QNWMF2M  marble coffee table  all homes
+B07JLGCKKJ  cushion              all homes
+B074VLPC1Z  cushion              all homes
+
+
+Beds in floor.glb, with their texture in asset.webp
+
+Source:   Sketchfab, by way of Objaverse 1.0 (https://objaverse.allenai.org)
+Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+          https://creativecommons.org/licenses/by/4.0/
+Changes:  simplified, resized, recoloured, and combined into one texture with baked shading
+
+"Engi bed" by WOODPORT   main bedrooms    https://sketchfab.com/3d-models/fe3c50e1eb7b4b0eafa647598ca53f11
+"Bed" by bledr           other bedrooms   https://sketchfab.com/3d-models/e21e4188d2334babb7540fc75cfef22f
