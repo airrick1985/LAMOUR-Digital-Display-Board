@@ -6,7 +6,7 @@ import { bearing, exists, floorLevel, units } from './units.js';
 // One furnished storey, cut 1.5 m above its floor, shown on whichever floor is
 // open. Built by ignore/lamour-3d/interior from the furniture plans. It has
 // baked light for day and night and ignores the lights of the exterior.
-const version = 'v=9';
+const version = 'v=11';
 // The offline file bundles this module without an address of its own. It has no
 // layouts to load, but must still start.
 const base = new URL('./interior/', import.meta.url ?? location.href);
@@ -26,9 +26,12 @@ const intruders = [
     [11.44, 12.35, 1.8, 1.92], [12.19, 12.35, 2.49, 2.59], // A3
 ];
 // The shut balcony doors of the exterior model. The plan draws each one open.
+// Each range is as deep as the wall, less 5 mm at both faces, for the knob and
+// for the bars: smoothed edges are sampled up to a pixel outside a bar, and with
+// a range that ends at the bars they stay behind as dotted lines.
 const doors = [
-    [1.09, 1.145, 5.402, 6.298], [9.945, 10, 5.402, 6.298], [9.945, 10, -6.023, -5.127], // A1, A2, A5
-    [-8.61, -8.555, -8.198, -7.302], [-9.51, -9.455, -3.648, -2.752], // A7, A8
+    [1.05, 1.19, 5.402, 6.298], [9.9, 10.04, 5.402, 6.298], [9.9, 10.04, -6.023, -5.127], // A1, A2, A5
+    [-8.65, -8.51, -8.198, -7.302], [-9.55, -9.41, -3.648, -2.752], // A7, A8
 ];
 // The exterior materials leave them out of the storey under a level cut. The
 // mirrors clip with upright planes and still show everything.
@@ -161,6 +164,9 @@ export function interiorPlan(renderer) {
     Object.assign(depth, { compareFunction: T.LessEqualCompare, magFilter: T.LinearFilter, minFilter: T.LinearFilter });
     const target = new T.WebGLRenderTarget(size, size, { depthTexture: depth, format: T.RedFormat, generateMipmaps: false });
     shared.shade.value = depth;
+    // At night no sun is drawn. Without this the texture would not exist yet and
+    // the browser refuses to draw every surface that reads it.
+    renderer.initRenderTarget(target);
     const eye = new T.OrthographicCamera();
     eye.layers.set(casting);
     const caster = new T.ShaderMaterial({

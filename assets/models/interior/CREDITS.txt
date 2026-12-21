@@ -26,3 +26,14 @@ Changes:  simplified, resized, recoloured, and combined into one texture with ba
 
 "Engi bed" by WOODPORT   main bedrooms    https://sketchfab.com/3d-models/fe3c50e1eb7b4b0eafa647598ca53f11
 "Bed" by bledr           other bedrooms   https://sketchfab.com/3d-models/e21e4188d2334babb7540fc75cfef22f
+
+
+Shower mixers in floor.glb, in plain colours
+
+Source:   Sketchfab, by way of Objaverse 1.0 (https://objaverse.allenai.org)
+Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+          https://creativecommons.org/licenses/by/4.0/
+Changes:  simplified and recoloured; soap dish, hose and the side arm of the slider left out; hand shower moved
+          to the centre line in front of the rail and lowered; rail cut at the section
+
+"Mitigeur douche" by boitaloran   all showers   https://sketchfab.com/3d-models/180458047dfe4630894881a05183545b
