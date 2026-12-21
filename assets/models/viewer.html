@@ -228,6 +228,14 @@ aside{bottom:140px}
 #pick-sides{display:flex;background:#e6eae3;padding:3px;border-radius:20px}
 #pick-sides button{flex:1;min-height:34px}
 #pick-panel #pick-sides button[aria-pressed=true]{color:white;background:#35584d}
+.walls{display:flex;padding:3px;border-radius:22px}
+.walls button{white-space:nowrap}
+.walls button:disabled{cursor:progress}
+#walls{position:absolute;left:0;bottom:calc(100% + 8px);background:#f4f6f1e6;border:1px solid #fffc;backdrop-filter:blur(16px);box-shadow:0 5px 24px #17252a26}
+#walls button{min-height:36px;padding:0 16px;color:#203d35;background:none}
+#pick-panel .walls{background:#e6eae3}
+#pick-panel .walls button{flex:1;min-height:34px}
+#walls button[aria-pressed=true],#pick-panel .walls button[aria-pressed=true]{color:white;background:#35584d}
 [data-layout]{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 [data-layout] svg{width:19px;height:19px}
 #layout{min-height:44px;padding:0 18px;color:white;background:#35584df2;border:1px solid #fff6;backdrop-filter:blur(16px);box-shadow:0 5px 24px #17252a26}
@@ -235,7 +243,7 @@ aside{bottom:140px}
 #pick-panel #pick-layout{min-height:42px;color:white;background:#35584d}
 #pick-panel #pick-layout:hover{background:#23463b}
 [data-layout]:disabled{opacity:.75;cursor:progress}
-[data-layout][hidden],#plan-note[hidden],body:not(.plan-open) #plan-note,body.plan-open :is(#free,#pick-sides),
+[data-layout][hidden],#plan-note[hidden],body:not(.plan-open) #plan-note,.walls[hidden],body.picking #walls,body.plan-open :is(#free,#pick-sides),
 body.picking #layout,body.ui-hidden #plan-note{display:none}
 #plan-note{
     position:fixed;left:50%;bottom:82px;transform:translateX(-50%);margin:0;padding:7px 16px;border-radius:16px;pointer-events:none;
@@ -279,6 +287,23 @@ body.picking #layout,body.ui-hidden #plan-note{display:none}
     #pick-plan{height:160px}
     #pick-floors{grid-template-rows:repeat(7,28px);gap:3px 4px}
 }
+#compass{
+    position:fixed;right:3vw;bottom:88px;width:78px;height:78px;pointer-events:none;border-radius:50%;
+    background:#faf9f4e8;border:1px solid #fff9;backdrop-filter:blur(12px);box-shadow:0 8px 30px #17252a22;
+}
+#compass[hidden]{display:none}
+#compass .rim{fill:none;stroke:#4a575938}
+#compass .tip{fill:#d9788c}
+#compass .tail{fill:#b4bdc0}
+#compass text{font:500 13px "PingFang TC","Microsoft JhengHei",sans-serif;fill:#4a5759;text-anchor:middle;dominant-baseline:central}
+#compass text:first-of-type{font-size:17px;font-weight:700;fill:#b85468}
+body.embedded #compass{transition:opacity .32s}
+@starting-style{body.embedded #compass{opacity:0}}
+body.scanning #compass{opacity:0;transition:none}
+body:is(.failed,.ui-hidden) #compass{display:none}
+.flying #compass{bottom:140px}
+@media(max-width:1060px){#compass{bottom:140px}}
+@media(max-width:630px){#compass{display:none}}
 </style>
 <link rel="stylesheet" href="../../css/solar.css">
 </head><body>
@@ -335,7 +360,13 @@ body.picking #layout,body.ui-hidden #plan-note{display:none}
         <circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4Z" fill="currentColor"/>
     </svg>自由模式
 </button>
+<svg id="compass" viewBox="-46 -46 92 92" role="img" aria-label="指北針" hidden>
+    <circle class="rim" r="22"/><g><path class="tip" d="M0-20 6.5 0h-13Z"/><path class="tail" d="M0 20 6.5 0h-13Z"/></g>
+    <text>北</text><text>東</text><text>南</text><text>西</text>
+</svg>
+
 <div id="pick-bar">
+<div id="walls" class="walls" role="group" aria-label="牆面高度" hidden><button type="button" data-walls="cut" aria-pressed="true">剖切</button><button type="button" data-walls="full" aria-pressed="false">完整牆高</button></div>
 <button id="pick" type="button" aria-expanded="false" aria-controls="pick-panel" title="選擇戶別與樓層" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
         <path d="M5 21V3h14v18ZM5 9h14M5 15h14M12 3v18"/><path d="M12 9h7v6h-7Z" fill="currentColor"/>
@@ -358,6 +389,7 @@ body.picking #layout,body.ui-hidden #plan-note{display:none}
         <div class="pick-map">
             <svg id="pick-plan" viewBox="355 27 822 812" role="group" aria-label="戶別"></svg>
             <div id="pick-sides" role="group" aria-label="觀看哪一側" hidden></div>
+            <div class="walls" role="group" aria-label="牆面高度" hidden><button type="button" data-walls="cut" aria-pressed="true">剖切</button><button type="button" data-walls="full" aria-pressed="false">完整牆高</button></div>
             <button id="pick-layout" type="button" data-layout hidden><span>看格局</span></button>
         </div>
         <div id="pick-floors" role="group" aria-label="樓層"></div>
@@ -401,5 +433,5 @@ function showModelError(error) {
     document.querySelector('output').textContent = '模型載入失敗，請確認瀏覽器支援 WebGL 並重新開啟。';
 }
 </script>
-<script type="module">import('./viewer.js?v=52').catch(showModelError)</script>
+<script type="module">import('./viewer.js?v=54').catch(showModelError)</script>
 </body></html>

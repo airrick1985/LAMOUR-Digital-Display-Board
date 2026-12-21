@@ -13,7 +13,7 @@ import * as THREE from '../assets/vendor/three/three.module.min.js';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../assets/vendor/three/addons/loaders/DRACOLoader.js';
 
-import { finishExterior, setSunlight } from './exterior-materials.js?v=9';
+import { finishExterior, setSunlight } from './exterior-materials.js?v=10';
 import { solarControls } from './solar-controls.js';
 
 const qs = new URLSearchParams(location.search);

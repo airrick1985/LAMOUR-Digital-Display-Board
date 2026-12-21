@@ -1,13 +1,14 @@
 import { createSky } from './sky.js';
+import { turnCompass } from './compass.js';
 import { freeCamera } from './free-camera.js?v=4';
 import { photoMode } from './photo-mode.js';
 import { blendPlan, blendPose, blocked, detour, planPose, unitPose } from './units.js';
-import { cutLevel, interiorPlan } from './interior.js?v=12';
+import { cutLevel, interiorPlan } from './interior.js?v=14';
 import { unitHighlight } from './unit-highlight.js';
 import { unitPicker } from './unit-picker.js';
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js?v=2';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=9';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=10';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
@@ -181,20 +182,24 @@ const sky = backdrop.mesh;
 sc.add(sky);
 // Looking into one floor. A level plane takes away everything above the cut.
 // `open` runs from the closed tower, 0, to the furnished plan, 1.
-const layout = interiorPlan(r);
+const layout = interiorPlan(r, sc);
 sc.add(layout.root);
-const section = { on: false, open: 0, floor: 8, wide: 1, head: 0, foot: 0, home: null, busy: false };
+const section = { on: false, open: 0, floor: 8, wide: 1, head: 0, foot: 0, home: null, busy: false, tall: 0, rising: null };
 const cutPlane = new T.Plane(new T.Vector3(0, -1, 0), 60);
 function setSection(open, floor) {
     Object.assign(section, { open, floor });
     layout.root.visible = open > 0;
+    if (!open) Object.assign(section, { tall: 0, rising: null }); // It opens at the cut again
+    // The walls are back down before the floor closes over them.
+    const raised = layout.raise(section.tall * T.MathUtils.smoothstep(open, .7, 1));
     if (!open) return;
-    layout.show(floor);
-    cutPlane.constant = T.MathUtils.lerp(58.4, cutLevel(floor), T.MathUtils.smoothstep(open, 0, .6));
+    layout.show(floor, open >= .6);
+    cutPlane.constant = T.MathUtils.lerp(58.4, cutLevel(floor), T.MathUtils.smoothstep(open, 0, .6)) + raised;
 }
 // Materials need another program once a clipping plane is in use. Build them
 // before the camera moves, so the flight does not stop for the compiler.
 async function prepareSection() {
+    layout.adopt(sc);
     r.clippingPlanes = [cutPlane];
     r.autoClear = false;
     r.render(new T.Scene(), cam);
@@ -351,6 +356,7 @@ function hitsBarrier(e) {
 function tick(ms) {
     if (!document.hidden) {
         moveBarrier(ms);
+        if (section.rising) raiseWalls(ms);
         if (trip) moveToUnit(ms);
     }
     if (flight.active && !document.hidden) flight.tick(ms);
@@ -412,7 +418,8 @@ function unitFrame() {
         const note = document.querySelector('#plan-note').getBoundingClientRect();
         const high = note.height && note.top < innerHeight / 2, bar = high && document.querySelector('#pick-bar').getBoundingClientRect();
         section.head = Math.max(high ? note.bottom : 0, document.querySelector('#time').getBoundingClientRect().bottom);
-        section.foot = bar.height ? innerHeight - bar.top : note.height && !high ? innerHeight - note.top : 0;
+        const walls = bar.height && document.querySelector('#walls').getBoundingClientRect();
+        section.foot = bar.height ? innerHeight - (walls.height ? walls.top : bar.top) : note.height && !high ? innerHeight - note.top : 0;
     }
     const low = Math.min(bottom, innerHeight - section.foot);
     const space = (x0, y0) => {
@@ -572,6 +579,7 @@ function showLayoutButtons(message) {
         b.querySelector('span').textContent = message ?? (section.busy ? '載入格局中…' : section.on ? '關閉格局' : '看格局');
     }
     document.body.classList.toggle('plan-open', section.on);
+    showWallButtons();
 }
 async function toggleLayout() {
     if (section.busy) return;
@@ -594,11 +602,55 @@ async function toggleLayout() {
         // The visitor may have moved on in the meantime.
         if (failed || !chosen || flight.active || section.on) return;
     }
+    layout.adopt(sc); // Anything added to the scene since
     section.on = true;
     showLayoutButtons();
     goToPlan(chosen.id, chosen.floor, true);
 }
 for (const b of layoutButtons) b.onclick = toggleLayout;
+// The walls of the open floor: cut at 1.7 m, or up to the ceiling with whole
+// doors and windows. The second model is fetched the first time.
+const wallButtons = document.querySelectorAll('[data-walls]');
+function showWallButtons(message) {
+    const high = section.rising ? section.rising.to === 1 : section.tall === 1;
+    for (const b of wallButtons) {
+        b.parentElement.hidden = !section.on;
+        b.disabled = section.busy;
+        b.setAttribute('aria-pressed', (b.dataset.walls === 'full') === (high || section.busy));
+        if (b.dataset.walls === 'full') b.textContent = message ?? (section.on && section.busy ? '載入中…' : '完整牆高');
+    }
+}
+function raiseWalls(ms) {
+    const { from, to, start } = section.rising;
+    const t = reducedMotion.matches ? 1 : T.MathUtils.clamp((ms - start) / 900, 0, 1);
+    section.tall = T.MathUtils.lerp(from, to, t * t * (3 - 2 * t));
+    if (t === 1) section.rising = null;
+    if (trip?.cut) return; // It sets the section and draws as well
+    setSection(section.open, section.floor);
+    draw();
+}
+async function setWalls(high) {
+    if (section.busy || !section.on) return;
+    if (high && !layout.tallReady) {
+        section.busy = true;
+        showLayoutButtons();
+        let failed = false;
+        try {
+            await layout.loadTall();
+            await prepareSection();
+        } catch (error) {
+            console.warn('完整牆高未載入', error);
+            failed = true;
+        }
+        section.busy = false;
+        showLayoutButtons();
+        if (failed) return showWallButtons('再試一次');
+        if (!section.on) return;
+    }
+    section.rising = { from: section.tall, to: Number(high), start: performance.now() };
+    showWallButtons();
+}
+for (const b of wallButtons) b.onclick = () => setWalls(b.dataset.walls === 'full');
 // Plan metres per pixel to the right and away from the camera.
 function planStep(dx, dy) {
     const unit = 2 * lens.d * Math.tan((cam.fov * Math.PI) / 360) / innerHeight;
@@ -710,6 +762,7 @@ function draw() {
         flight.project();
     }
     const d = flight.active ? cam.position.length() : orbitCamera();
+    turnCompass(cam);
     updateDepthRange();
     if (r.shadowMap.needsUpdate && d < 75) frame(0);
     mirrors();
@@ -1014,6 +1067,7 @@ async function loadModel() {
     flight.enable(gl.scene, ground);
     viewTools.hidden = false;
     document.querySelector('#pick').hidden = false;
+    document.querySelector('#compass').removeAttribute('hidden');
     if (embedded) window.frameElement.dispatchEvent(new Event('modelready'));
     window.ready = true;
     requestAnimationFrame(tick);

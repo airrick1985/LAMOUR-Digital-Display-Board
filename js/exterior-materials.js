@@ -1,5 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
-import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=7';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=8';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.

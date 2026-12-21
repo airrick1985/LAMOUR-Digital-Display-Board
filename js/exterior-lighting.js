@@ -118,8 +118,10 @@ export function balconyLights(root, uniforms) {
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        clipping: true, // The lamps over an open floor go with its ceiling
         uniforms: { xsNight: uniforms.xsNight, xsEye: uniforms.xsEye, heightPx: { value: 900 } },
         vertexShader: `
+            #include <clipping_planes_pars_vertex>
             uniform vec3 xsEye;
             uniform float heightPx;
             varying float visibility;
@@ -127,13 +129,21 @@ export function balconyLights(root, uniforms) {
                 vec3 eye = xsEye-position;
                 float d = max(1.,length(eye));
                 visibility = smoothstep(-.025,.055,-eye.y/d)*smoothstep(0.,.22,dot(eye,vec3(.612,0.,.791))/d);
-                gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+                vec4 mvPosition = modelViewMatrix*vec4(position,1.);
+                #include <clipping_planes_vertex>
+                gl_Position = projectionMatrix*mvPosition;
                 gl_PointSize = clamp(heightPx*3.6/d,3.,94.);
             }`,
         fragmentShader: `
+            #include <clipping_planes_pars_fragment>
             uniform float xsNight;
             varying float visibility;
             void main(){
+                #if NUM_CLIPPING_PLANES > 0
+                    // A level cut opens a floor. Its own lamps hang from the ceiling that is gone, so they go as well.
+                    bool level = (transpose(mat3(viewMatrix))*clippingPlanes[0].xyz).y < -.9;
+                    if (clippingPlanes[0].w-dot(vClipPosition, clippingPlanes[0].xyz) < (level ? 1. : 0.)) discard;
+                #endif
                 vec2 p = gl_PointCoord-.5;
                 float r = length(p);
                 float halo = .56*exp(-9.*r)+.27*exp(-abs(p.y)*84.-abs(p.x)*7.);
