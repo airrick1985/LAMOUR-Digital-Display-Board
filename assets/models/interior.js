@@ -19,7 +19,7 @@ const storey = 3.1;
 const casting = 7; // Layer of everything that can stand between the sun and a room
 const full = 2.89; // TALL in shell.py, the underside of the slab above
 const beams = 2.235; // BEAM in shell.py. The exterior model is then cut here, right under its beams, but for what runs past them
-const standing = new Set(['Ivory ceramic', 'Aluminium', 'Bronze blades', 'Champagne bronze', 'Stone reveal', 'Honed stone', 'Rose gold entrance', 'Lobby glazing']);
+const standing = new Set(['Ivory ceramic', 'Aluminium', 'Bronze blades', 'Champagne bronze', 'Stone reveal', 'Honed stone', 'Rose gold entrance', 'Lobby glazing', 'Fluted spandrel']); // The last one: the two piers by the screen on the south-west
 const panes = new Set(['Insulated glass', 'Interior glass', 'Lobby glazing']); // Mirrors. On the open floor clear ones take their place
 const heads = 2.24; // Of every window over the floor of this model. Panes above belong to the next storey
 export const cutLevel = (floor) => floorLevel(floor) + lift + cut - .012;
@@ -124,6 +124,14 @@ if ((transpose(mat3(viewMatrix)) * clippingPlanes[0].xyz).y < -.9 && clippingPla
 // are tile, and only the pair in front is metal: `pier` is what stands behind `front`.
 const tiles = { brick: ['Graphite wall', [2.4, 3.1]], clad: ['Aluminium cladding', [.85, .85]], pier: ['Charcoal upright', [2.4, 2.4]], ivory: ['Ivory ceramic', [2.4, 2.4]] };
 const front = 7.3; // Plan metres
+// The places where the exterior model differs from the walls of this one, x0, x1, y0, y1 in plan metres about `site`:
+// two piers at the back are 灰白 and run past the cut, so nothing is drawn there, and one pier in a wall of `brick` is 灰黑.
+const among = (rects) => (x, y) => rects.some(([x0, x1, y0, y1]) => x > x0 && x < x1 && y > y0 && y < y1);
+const white = among([[-10.77, -10.24, 4.8, 5.96], [-5.79, -5.26, 4.8, 5.96]]), dark = among([[-4.12, -3.29, 9.31, 9.84]]);
+const split = {
+    clad: [['clad', (x, y) => y + site[1] < front], ['pier', (x, y) => y + site[1] >= front && !white(x, y)]],
+    brick: [['brick', (x, y) => !dark(x, y)], ['pier', dark]],
+};
 const site = [15.65, 20.7]; // The pattern counts from here, in plan metres
 // On their way up the walls are cut open at `top`. What shows inside them is
 // drawn like the lids at the cut, so that they look solid. Once up, `top` clears
@@ -160,7 +168,7 @@ function tiledWall(geometry, size, keep) {
         const p = g.getAttribute('position'), index = g.index, left = [];
         for (let i = 0; i < (index ?? p).count; i += 3) {
             const tri = [0, 1, 2].map((k) => index ? index.getX(i + k) : i + k);
-            if (keep(site[1] - tri.reduce((sum, k) => sum + p.getZ(k), 0) / 3)) left.push(...tri);
+            if (keep(tri.reduce((sum, k) => sum + p.getX(k), 0) / 3, -tri.reduce((sum, k) => sum + p.getZ(k), 0) / 3)) left.push(...tri);
         }
         g.setIndex(left);
     }
@@ -484,7 +492,7 @@ void main() {
             let group = o;
             while (group.parent && group.parent !== model) group = group.parent;
             const own = o.material.name;
-            for (const [name, keep] of own === 'clad' ? [['clad', (y) => y < front], ['pier', (y) => y >= front]] : [[own]]) {
+            for (const [name, keep] of (facade['Charcoal upright'] && split[own]) || [[own]]) {
                 const [outer, size] = tiles[name] ?? [];
                 const mesh = facade[outer]
                     ? new T.Mesh(tiledWall(o.geometry, size, keep), made[name] ??= tiled(facade[outer], size))

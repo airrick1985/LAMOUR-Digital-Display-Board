@@ -162,7 +162,7 @@
     <!-- 地圖模組：用行內腳本 import()，站內切頁（spa-router）再次進入時也會重新呼叫 init() -->
     <script>
       (function () {
-        var src = new URL('js/google-map.js?v=2.1.37', document.baseURI).href;
+        var src = new URL('js/google-map.js?v=2.1.38', document.baseURI).href;
         import(src).then(function (m) { return m.init(); }).catch(function (err) {
           console.error('[3D Map] 地圖模組載入失敗:', err);
           var holder = document.getElementById('g3d-map');
