@@ -358,16 +358,17 @@ export function finishExterior(root, urls) {
 // The model is already aligned to true north. The Google overlay uses ENU,
 // whereas the standalone viewer uses glTF axes (east, up, south).
 export function setSunlight({ sun, hemi, exterior }, light, map = false) {
-    const { east, north, up, strength, dusk, warmth } = light;
+    const { east, north, up, strength, dusk, warmth, overcast = 0 } = light;
     const direction = new THREE.Vector3(east, up, -north);
-    exterior.sun(direction);
+    // Sun switched off: no glint on the panes, and more skylight so the facade stays readable.
+    exterior.sun(overcast ? new THREE.Vector3(0, -1, 0) : direction);
     exterior.theme(dusk);
     if (map) direction.set(east, north, up);
     sun.position.copy(sun.target.position).addScaledVector(direction, 200);
     // Contrast of sun and shade as on view 01L.
     sun.intensity = strength * 1.5;
     sun.color.set(0xfff3e0).lerp(new THREE.Color(0xff9755), warmth);
-    hemi.intensity = 1.38 - dusk * 0.4;
+    hemi.intensity = 1.38 - dusk * 0.4 + overcast * 0.9;
     hemi.color
         .set(0xf1f5ff)
         .lerp(new THREE.Color(0xffdec4), warmth * 0.36)

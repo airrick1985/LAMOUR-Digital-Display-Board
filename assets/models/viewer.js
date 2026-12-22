@@ -1,4 +1,4 @@
-import { createSky } from './sky.js';
+import { createSky } from './sky.js?v=2';
 import { turnCompass } from './compass.js';
 import { freeCamera } from './free-camera.js?v=4';
 import { photoMode } from './photo-mode.js';
@@ -7,8 +7,8 @@ import { cutLevel, interiorPlan } from './interior.js?v=14';
 import { unitHighlight } from './unit-highlight.js';
 import { unitPicker } from './unit-picker.js';
 import { reveal } from './reveal.js';
-import { solarControls } from '../../js/solar-controls.js?v=2';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=10';
+import { solarControls } from '../../js/solar-controls.js?v=3';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=11';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });

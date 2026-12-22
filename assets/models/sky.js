@@ -5,7 +5,7 @@ import * as T from '../vendor/three/three.module.min.js';
 const shader = /* glsl */ `
 uniform sampler2D cloudNoise;
 uniform vec3 skySun;
-uniform float skyNight, skyAmber, skyQuiet;
+uniform float skyNight, skyAmber, skyQuiet, skyDisc;
 
 vec3 skyRadiance(vec3 d, float blur) {
     float h = smoothstep(-.14,.62,d.y);
@@ -32,7 +32,7 @@ vec3 skyRadiance(vec3 d, float blur) {
     silver = mix(silver,vec3(1.23,.72,.49),skyAmber*(.64+.36*warm));
     color = mix(color,silver,veil*.58);
     color += skyAmber*vec3(.64,.31,.16)*pow(sun,26.);
-    color += vec3(1.,.81,.51)*smoothstep(-.01,.036,skySun.y)*
+    color += skyDisc*vec3(1.,.81,.51)*smoothstep(-.01,.036,skySun.y)*
              (.4*pow(sun,65.)+1.2*smoothstep(.99994,.99999,sun));
     return color;
 }`;
@@ -44,6 +44,7 @@ export function createSky() {
         skyNight: { value: 0 },
         skyAmber: { value: 0 },
         skyQuiet: { value: 0 },
+        skyDisc: { value: 1 },
     };
     const mesh = new T.Mesh(
         new T.SphereGeometry(1, 40, 24),
@@ -69,9 +70,10 @@ export function createSky() {
     mesh.renderOrder = 5;
     return {
         mesh, shader, uniforms,
-        update({ east, up, north, dusk, warmth, minute, elevation }) {
+        update({ east, up, north, dusk, warmth, minute, elevation, overcast = 0 }) {
             const smooth = T.MathUtils.smoothstep;
             uniforms.skySun.value.set(east, up, -north);
+            uniforms.skyDisc.value = Number(!overcast);
             uniforms.skyNight.value = dusk;
             uniforms.skyAmber.value = warmth * smooth(elevation, -10, 1);
             const hour = minute / 60;

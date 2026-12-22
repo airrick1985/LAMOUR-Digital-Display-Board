@@ -305,7 +305,7 @@ body:is(.failed,.ui-hidden) #compass{display:none}
 @media(max-width:1060px){#compass{bottom:140px}}
 @media(max-width:630px){#compass{display:none}}
 </style>
-<link rel="stylesheet" href="../../css/solar.css">
+<link rel="stylesheet" href="../../css/solar.css?v=2">
 </head><body>
 <header><b>富宇樂慕</b><small>L’AMOUR</small></header>
 <output>載入建築模型中</output>
@@ -433,5 +433,5 @@ function showModelError(error) {
     document.querySelector('output').textContent = '模型載入失敗，請確認瀏覽器支援 WebGL 並重新開啟。';
 }
 </script>
-<script type="module">import('./viewer.js?v=54').catch(showModelError)</script>
+<script type="module">import('./viewer.js?v=55').catch(showModelError)</script>
 </body></html>

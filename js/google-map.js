@@ -13,8 +13,8 @@ import * as THREE from '../assets/vendor/three/three.module.min.js';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../assets/vendor/three/addons/loaders/DRACOLoader.js';
 
-import { finishExterior, setSunlight } from './exterior-materials.js?v=10';
-import { solarControls } from './solar-controls.js';
+import { finishExterior, setSunlight } from './exterior-materials.js?v=11';
+import { solarControls } from './solar-controls.js?v=3';
 
 const qs = new URLSearchParams(location.search);
 const num = (key, fallback) => (qs.has(key) && !isNaN(parseFloat(qs.get(key))) ? parseFloat(qs.get(key)) : fallback);

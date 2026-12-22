@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="css/variables.css?v=1.0.5">
     <link rel="stylesheet" href="css/global.css?v=1.0.4">
     <link rel="stylesheet" href="css/topbar.css?v=1.0.6">
-    <link rel="stylesheet" href="css/google-map.css?v=2.1.0">
+    <link rel="stylesheet" href="css/google-map.css?v=2.1.1">
     <!-- PWA Update Loading Screen -->
     <style id="pwa-loading-style">
       #pwa-loading-overlay {
@@ -162,7 +162,7 @@
     <!-- 地圖模組：用行內腳本 import()，站內切頁（spa-router）再次進入時也會重新呼叫 init() -->
     <script>
       (function () {
-        var src = new URL('js/google-map.js?v=2.1.35', document.baseURI).href;
+        var src = new URL('js/google-map.js?v=2.1.36', document.baseURI).href;
         import(src).then(function (m) { return m.init(); }).catch(function (err) {
           console.error('[3D Map] 地圖模組載入失敗:', err);
           var holder = document.getElementById('g3d-map');

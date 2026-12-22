@@ -7,6 +7,7 @@ export function solarControls(host, change, map = false) {
     let { date } = taipeiNow();
     let minute = 540;
     let active = !map;
+    let shining = true;
     let previousDate;
     let frame = 0;
     host.innerHTML = `
@@ -16,6 +17,8 @@ export function solarControls(host, change, map = false) {
           日照模擬<span class="xs-summary"></span><i></i>
         </button>
         <section id="xs-panel" aria-label="基地日照模擬" hidden>
+          ${map ? '' : `<button type="button" class="xs-line xs-switch" role="switch" aria-checked="true"
+            title="開啟或關閉直射陽光與影子"><span>陽光與影子</span><b></b></button>`}
           <div class="xs-line xs-top"><span>新竹 · 台灣時間 UTC+8</span>
             <button type="button" class="xs-now">現在</button></div>
           <div class="xs-line">
@@ -86,13 +89,15 @@ export function solarControls(host, change, map = false) {
         time.setAttribute('aria-valuetext', clock(minute));
         $('.xs-hour strong').textContent = clock(minute);
         $('.xs-summary').textContent = active
-            ? picker.value.slice(5).replace('-', '/') + '　' + clock(minute)
+            ? (shining ? '' : '陽光關　') + picker.value.slice(5).replace('-', '/') + '　' + clock(minute)
             : '';
         const bearing = (Math.round(solar.azimuth * 10) / 10) % 360;
         $('.xs-stats span').textContent =
             directions[Math.round(bearing / 45) % 8] + ' ' + bearing.toFixed(1) + '°';
         $('.xs-stats div:last-child span').textContent = solar.elevation.toFixed(1) + '°';
-        if (active) change({ ...solar, minute });
+        // Without direct sun the same time of day is lit by the sky alone.
+        const light = shining ? solar : { ...solar, strength: 0, overcast: solar.strength / 3.05 };
+        if (active) change({ ...light, minute });
     }
     function queue() {
         if (!frame) frame = requestAnimationFrame(render);
@@ -104,6 +109,12 @@ export function solarControls(host, change, map = false) {
         }
         show(panel.hidden);
     };
+    if (!map)
+        $('.xs-switch').onclick = (e) => {
+            shining = !shining;
+            e.currentTarget.setAttribute('aria-checked', String(shining));
+            queue();
+        };
     host.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             show(false);
