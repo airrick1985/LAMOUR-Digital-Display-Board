@@ -51,9 +51,9 @@ const shy = { value: 0 }, flush = { value: 0 }; // What its beams, and the parts
 // The lamps under the balcony ceilings reach 3 cm below that cut, and a slice of each would hang in the air
 const shyer = { get value() { return shy.value && shy.value + .1; } };
 // On 15F the band under the roof is up to 2 cm lower than the beams, and would leave thin plates. BEAM - .035 in shell.py
-const lower = { get value() { return shy.value && shy.value + .02; } }, beamed = new Set(['Aluminium cladding', 'Graphite tile']);
+const lower = { get value() { return shy.value && shy.value + .02; } }, beamed = new Set(['Aluminium cladding', 'Graphite tile', 'Graphite wall', 'Charcoal tile', 'Charcoal upright']);
 const isPane = { value: 1 }, noPane = { value: 0 };
-const masonry = new Set(['Ivory ceramic', 'Aluminium cladding', 'Graphite tile', 'Fluted spandrel', 'Honed stone', 'Stone reveal']);
+const masonry = new Set(['Ivory ceramic', 'Aluminium cladding', 'Graphite tile', 'Graphite wall', 'Charcoal tile', 'Charcoal upright', 'Fluted spandrel', 'Honed stone', 'Stone reveal']);
 const deep = { value: .09 }, sheer = { value: 0 };
 const within = (rects, more) => rects.map(([x0, x1, y0, y1, sides = 0]) => {
     const edge = (v, side, sign) => n(v) + (more && sides & side ? sign + 'inWall' : '');
@@ -119,8 +119,11 @@ if ((transpose(mat3(viewMatrix)) * clippingPlanes[0].xyz).y < -.9 && clippingPla
 
 // `brick`, `clad` and `ivory` are outer walls above the beams, at full height. The walls
 // below them are in the exterior model, so they are drawn with its material: one
-// light, one shadow and one colour at any hour. How wide its pattern is:
-const tiles = { brick: ['Graphite tile', 2.4], clad: ['Aluminium cladding', .85], ivory: ['Ivory ceramic', 2.4] };
+// light, one shadow and one colour at any hour. How wide and how high its pattern is.
+// The model has the piers at the back and on the flanks in `clad` too. On the elevations they
+// are tile, and only the pair in front is metal: `pier` is what stands behind `front`.
+const tiles = { brick: ['Graphite wall', [2.4, 3.1]], clad: ['Aluminium cladding', [.85, .85]], pier: ['Charcoal upright', [2.4, 2.4]], ivory: ['Ivory ceramic', [2.4, 2.4]] };
+const front = 7.3; // Plan metres
 const site = [15.65, 20.7]; // The pattern counts from here, in plan metres
 // On their way up the walls are cut open at `top`. What shows inside them is
 // drawn like the lids at the cut, so that they look solid. Once up, `top` clears
@@ -142,7 +145,7 @@ function tiled(source, size) {
             .replace('xsPosition=position;', 'xsPosition=(modelMatrix*vec4(position,1.)).xyz;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;')
             .replace('#include <uv_vertex>', ['#include <uv_vertex>', ...['MAP', 'BUMPMAP', 'NORMALMAP', 'ROUGHNESSMAP'].map((k, i) =>
-                `#ifdef USE_${k}\n${['vMapUv', 'vBumpMapUv', 'vNormalMapUv', 'vRoughnessMapUv'][i]}.y -= modelMatrix[3].y / ${n(size)};\n#endif`)].join('\n'));
+                `#ifdef USE_${k}\n${['vMapUv', 'vBumpMapUv', 'vNormalMapUv', 'vRoughnessMapUv'][i]}.y -= modelMatrix[3].y / ${n(size[1])};\n#endif`)].join('\n'));
         shader.fragmentShader = 'varying vec3 vAt;\nuniform float top;\n' + shader.fragmentShader
             .replace('#include <clipping_planes_fragment>', opened)
             .replace('#include <dithering_fragment>', `#include <dithering_fragment>\nif (hollow) gl_FragColor = linearToOutputTexel(vec4(${inside}, 1.));`);
@@ -151,13 +154,22 @@ function tiled(source, size) {
     adopted.add(m);
     return m;
 }
-function tiledWall(geometry, size) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+function tiledWall(geometry, size, keep) {
+    let g = geometry.clone();
+    if (keep) {
+        const p = g.getAttribute('position'), index = g.index, left = [];
+        for (let i = 0; i < (index ?? p).count; i += 3) {
+            const tri = [0, 1, 2].map((k) => index ? index.getX(i + k) : i + k);
+            if (keep(site[1] - tri.reduce((sum, k) => sum + p.getZ(k), 0) / 3)) left.push(...tri);
+        }
+        g.setIndex(left);
+    }
+    if (g.index) g = g.toNonIndexed();
     g.computeVertexNormals();
     const p = g.getAttribute('position'), normal = g.getAttribute('normal'), at = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) {
         const along = Math.abs(normal.getX(i)) > .7 ? site[1] - p.getZ(i) : site[0] + p.getX(i);
-        at.set([along / size, (1 - p.getY(i)) / size], i * 2);
+        at.set([along / size[0], (1 - p.getY(i)) / size[1]], i * 2);
     }
     g.setAttribute('uv', new T.BufferAttribute(at, 2));
     // The model says how dark the exterior is below each wall.
@@ -471,14 +483,17 @@ void main() {
             if (!o.isMesh) return;
             let group = o;
             while (group.parent && group.parent !== model) group = group.parent;
-            const name = o.material.name, [outer, size] = tiles[name] ?? [];
-            const mesh = facade[outer]
-                ? new T.Mesh(tiledWall(o.geometry, size), made[name] ??= tiled(facade[outer], size))
-                : new T.Mesh(o.geometry, material(name, high, group.name === 'void2'));
-            mesh.receiveShadow = !!facade[outer];
-            mesh.applyMatrix4(o.matrixWorld);
-            if (!mesh.material.transparent) mesh.layers.enable(casting);
-            (into[group.name] ??= new T.Group()).add(mesh);
+            const own = o.material.name;
+            for (const [name, keep] of own === 'clad' ? [['clad', (y) => y < front], ['pier', (y) => y >= front]] : [[own]]) {
+                const [outer, size] = tiles[name] ?? [];
+                const mesh = facade[outer]
+                    ? new T.Mesh(tiledWall(o.geometry, size, keep), made[name] ??= tiled(facade[outer], size))
+                    : new T.Mesh(o.geometry, material(name, high, group.name === 'void2'));
+                mesh.receiveShadow = !!facade[outer];
+                mesh.applyMatrix4(o.matrixWorld);
+                if (!mesh.material.transparent) mesh.layers.enable(casting);
+                (into[group.name] ??= new T.Group()).add(mesh);
+            }
             // Draco keeps the colours normalised, the shader reads three of them.
             o.material.dispose();
         });

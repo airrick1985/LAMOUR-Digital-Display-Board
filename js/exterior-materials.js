@@ -1,5 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
-import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=8';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=9';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.
@@ -261,6 +261,11 @@ export function finishExterior(root, urls) {
         'Ivory ceramic': 0.1,
         'Graphite tile': 0.27,
         'Fluted spandrel': 0.27,
+        'Graphite wall': 0.27,
+        'Ivory course': 0.1,
+        // The joints of this tile are lighter than its face, but lie deeper.
+        'Charcoal tile': -0.2,
+        'Charcoal upright': -0.2,
         'Granite promenade': 0.48,
         'Roof pavers': 0.35,
         Basalt: 0.47,

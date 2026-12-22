@@ -3,12 +3,12 @@ import { turnCompass } from './compass.js';
 import { freeCamera } from './free-camera.js?v=4';
 import { photoMode } from './photo-mode.js';
 import { blendPlan, blendPose, blocked, detour, planPose, unitPose } from './units.js';
-import { cutLevel, interiorPlan } from './interior.js?v=14';
+import { cutLevel, interiorPlan } from './interior.js?v=15';
 import { unitHighlight } from './unit-highlight.js';
 import { unitPicker } from './unit-picker.js';
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js?v=3';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=11';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=12';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
@@ -1023,7 +1023,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=37');
+        : await loader.loadAsync('./lamour-exterior.glb?v=38');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
