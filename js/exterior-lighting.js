@@ -56,7 +56,8 @@ if (xsNight > 0.) {
         wash += .39*pool(vec2(dx,h-2.86),vec2(.65,1.68))*exp(-abs(p.y-5.6));
         wash += .34*pool(p-vec2(15.6,6.3),vec2(3.4,2.4))*exp(-.24*abs(h));
         float jamb = min(abs(p.x-23.6),abs(p.x-28.65));
-        wash += (.43*exp(-jamb*jamb*1.7)+.07)*pool(vec2(p.y-6.7,h+.56),vec2(1.45,1.77));
+        // The garden wall in the west is out of its reach.
+        wash += (.43*exp(-jamb*jamb*1.7)+.07*smoothstep(-1.,.3,p.x))*pool(vec2(p.y-6.7,h+.56),vec2(1.45,1.77));
     }
     // The garage recedes behind the drive. Fade uplight along its side walls.
     if (h<3. && p.x>23.4 && p.x<29.6 && p.y>7.) {
@@ -91,7 +92,7 @@ export function lightSurfaces(material, night) {
         'Aluminium cladding', 'Granite promenade', 'Basalt', 'Planter granite', 'Ramp cladding', 'Pebble bed',
         'Court pavers', 'Front pavers', 'Plaza pavers', 'Sidewalk pavers', 'Garden pavers', 'Dark inserts', 'Dark pavers',
         'Driveway setts', 'Driveway accents', 'Entrance flagstone', 'Kerb concrete', 'Planter tile', 'Washed pebble',
-        'Monument stone', 'Panel stone', 'Pierced granite', 'Wall posts', 'Wall coping'].includes(name)) return;
+        'Monument stone', 'Rock face', 'Pierced granite', 'Wall posts', 'Wall coping'].includes(name)) return;
     const crown = name === 'Stone reveal';
     material.customProgramCacheKey = () => planted ? 'lamour-garden' : crown ? 'lamour-crown' : 'lamour-stone';
     material.onBeforeCompile = (shader) => {

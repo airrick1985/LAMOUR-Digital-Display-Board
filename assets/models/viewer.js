@@ -8,7 +8,7 @@ import { unitHighlight } from './unit-highlight.js';
 import { unitPicker } from './unit-picker.js';
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js?v=3';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=14';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=15';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
@@ -1023,7 +1023,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=44');
+        : await loader.loadAsync('./lamour-exterior.glb?v=45');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
