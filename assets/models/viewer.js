@@ -1,14 +1,14 @@
 import { createSky } from './sky.js?v=2';
 import { turnCompass } from './compass.js';
-import { freeCamera } from './free-camera.js?v=4';
+import { freeCamera } from './free-camera.js?v=5';
 import { photoMode } from './photo-mode.js';
 import { blendPlan, blendPose, blocked, detour, planPose, unitPose } from './units.js';
-import { cutLevel, interiorPlan } from './interior.js?v=16';
+import { cutLevel, interiorPlan } from './interior.js?v=17';
 import { unitHighlight } from './unit-highlight.js';
 import { unitPicker } from './unit-picker.js';
 import { reveal } from './reveal.js';
 import { solarControls } from '../../js/solar-controls.js?v=3';
-import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=12';
+import { finishExterior, setSunlight } from '../../js/exterior-materials.js?v=14';
 import * as T from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
@@ -33,57 +33,64 @@ sun.shadow.radius = 2;
 const hemi = new T.HemisphereLight(0xfffdff, 0xb3bacd, 2.3);
 sc.add(hemi);
 const backdrop = createSky();
-// Rear asphalt from 20260709-Rey-SKP, group 537, [Blacktop Old 02].
-// The 27 coplanar faces share this perimeter (plan X, Y, elevation in metres).
+// Rear asphalt (plan X, Y, elevation in metres): outline of 20260709-Rey-SKP on
+// the far side, edge and levels of the landscape model of 20260820 beside the lot,
+// 5 cm below its kerb.
 // Keep the modelled ends of all three branches and the jog at the playground.
 const roadEdge = [
-    [-6.95135, 29.99035, -1.41426],
-    [-4.21632, 32.52971, -1.82758],
-    [2.83035, 39.07140, -2.89244],
-    [6.80590, 42.76206, -3.49320],
-    [11.24280, 46.87863, -4.16355],
-    [11.58095, 46.57626, -4.18006],
-    [11.95513, 46.24166, -4.19833],
-    [13.82759, 44.56733, -4.28975],
-    [16.83200, 46.58628, -4.70054],
-    [18.44703, 47.65331, -4.92033],
-    [22.37405, 50.28829, -5.45704],
-    [22.79920, 50.57356, -5.51515],
-    [24.86287, 51.95825, -5.79719],
-    [25.26319, 52.22686, -5.85190],
-    [25.52324, 52.40135, -5.88744],
-    [25.54152, 52.37222, -5.88762],
+    [-6.720, 30.003, -2.270],
+    [-4.109, 32.413, -2.710],
+    [2.957, 38.934, -3.840],
+    [6.944, 42.613, -4.500],
+    [11.708, 47.010, -5.280],
+    [14.288, 44.698, -5.204],
+    [16.929, 46.439, -5.610],
+    [18.545, 47.504, -5.880],
+    [22.241, 49.941, -6.490],
+    [22.190, 50.010, -6.490],
+    [22.870, 50.469, -6.640],
+    [24.930, 51.859, -6.645],
+    [25.935, 52.536, -6.696],
 ];
 const roadOutside = [
-    [-6.94176, 29.94878, -1.41288],
-    [-8.05657, 28.91411, -1.24443],
-    [-42.88369, 8.12738, 3.37052],
-    [-43.90710, 9.84570, 3.37541],
-    [-44.91970, 11.57047, 3.37886],
-    [-10.46309, 32.13605, -1.18699],
-    [8.31867, 49.56767, -4.02495],
-    [-41.05702, 93.72098, -1.61427],
-    [-35.77827, 99.67085, -2.47087],
-    [14.56680, 54.65070, -4.92887],
-    [85.90849, 102.42490, -14.67385],
-    [89.50591, 95.20618, -14.62489],
-    [29.45828, 54.99509, -6.42263],
+    [-6.94176, 29.94878, -2.205],
+    [-8.05657, 28.91411, -2.025],
+    [-42.88369, 8.12738, 2.918],
+    [-43.90710, 9.84570, 2.930],
+    [-44.91970, 11.57047, 2.940],
+    [-10.46309, 32.13605, -1.952],
+    [8.31867, 49.56767, -4.976],
+    [-41.05702, 93.72098, -2.186],
+    [-35.77827, 99.67085, -3.096],
+    [14.56680, 54.65070, -5.940],
+    [85.90849, 102.42490, -16.367],
+    [89.50591, 95.20618, -16.341],
+    [29.45828, 54.99509, -7.323],
 ];
 const lotSides = [
-    // Meet the rear parking slab inside its edge, above the underside.
-    [32.0923, 41.9693, -5.63],
-    [32.6818, 41.9753, -5.63],
-    [36.3053, 44.1851, -5.63],
-    [40.4058, 45.1795, -5.63],
-    [45.8097, 37.1572, -5.63],
-    [46.9546, 36.8282, -5.63],
-    [33.9, 26.4],
-    [31.7, 24.6],
-    [31.5, 24],
-    [49.3, 0],
-    [38.5, -1.4],
-    [26.6, -2.5],
-    [0, 0],
+    // Neighbouring ground and the street kerb beside the lot.
+    [32.507, 42.137, -5.630],
+    [32.697, 42.253, -5.630],
+    [32.735, 42.192, -5.630],
+    [34.115, 43.001, -5.630],
+    [36.572, 44.591, -5.630],
+    [40.782, 45.617, -5.630],
+    [44.437, 40.124, -5.630],
+    [44.731, 39.536, -5.630],
+    [44.845, 39.615, -5.630],
+    [45.939, 37.893, -5.630],
+    [46.686, 36.935, -5.698],
+    [37.803, 29.843, -4.859],
+    [33.810, 26.508, -4.470],
+    [31.403, 24.497, -4.277],
+    [49.534, 0.049, -4.370],
+    [38.779, -1.422, -3.619],
+    [26.734, -2.468, -2.760],
+    [19.439, -1.936, -2.239],
+    [19.435, -1.875, -2.239],
+    [0.287, 0.037, -0.870],
+    [-4.307, 19.771, -1.742],
+    [-4.513, 20.994, -1.796],
 ];
 const bearing = (52.25 * Math.PI) / 180;
 function grade(x, y) {
@@ -116,13 +123,6 @@ surface(
     [[-296, -296], [-296, 296], [296, 296], [296, -296]],
 );
 surface([...roadEdge, ...roadOutside.slice().reverse()], [], true);
-// The GLB slab is inset from the paving and the road drops below it at
-// the low corner. Lap the terrain under the paving, keeping the asphalt fixed.
-const underPaving = roadEdge
-    .slice(1)
-    .reverse()
-    .map(([x, y]) => [x, y - 0.5, -5.615]);
-surface([...roadEdge, lotSides[0], ...underPaving]);
 const skirt = new T.BufferGeometry();
 skirt.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
 skirt.setAttribute('isAsphalt', new T.Float32BufferAttribute(asphalt, 1));
@@ -211,11 +211,11 @@ async function prepareSection() {
 const gardenLights = [
     [-3.13, -15.78, 2.85, 1.5],
     [3.03, -15.78, 2.85, 1.5],
-    [-8.3, -17.1, 1.25, 10],
-    [6.7, -17.0, 1.35, 12],
-    [10.55, 18.5, -2.4, 16],
-    [1.2, 18.4, -1.7, 20],
-    [14.6, -17.8, 0.85, 18],
+    [-8.3, -17.1, 0.65, 10],
+    [6.7, -17.0, 0.9, 12],
+    [10.55, 18.5, -2.7, 16],
+    [1.2, 18.4, -2.3, 20],
+    [14.6, -17.8, 0.2, 18],
 ].map(([x, y, z, power]) => {
     const lamp = new T.PointLight(0xffc586, 0, 8, 2);
     lamp.position.copy(plan(x, y, z));
@@ -1023,7 +1023,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=39');
+        : await loader.loadAsync('./lamour-exterior.glb?v=44');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;

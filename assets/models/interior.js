@@ -9,7 +9,7 @@ import { bearing, exists, floorLevel, topFloor, units } from './units.js';
 // for the outer walls that go on above it. The same storey with its walls at
 // full height is a second model, `tall-*`, fetched when someone first asks for
 // it. It takes the place of the first.
-const version = 'v=14';
+const version = 'v=15';
 // The offline file bundles this module without an address of its own. It has no
 // layouts to load, but must still start.
 const base = new URL('./interior/', import.meta.url ?? location.href);

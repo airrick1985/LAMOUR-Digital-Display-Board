@@ -13,7 +13,7 @@ import * as THREE from '../assets/vendor/three/three.module.min.js';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../assets/vendor/three/addons/loaders/DRACOLoader.js';
 
-import { finishExterior, setSunlight } from './exterior-materials.js?v=12';
+import { finishExterior, setSunlight } from './exterior-materials.js?v=14';
 import { solarControls } from './solar-controls.js?v=3';
 
 const qs = new URLSearchParams(location.search);
@@ -44,7 +44,7 @@ const CONFIG = {
     //   url 設為 null（或網址加 ?model=none）會改顯示程式內建的示意量體。
     //   要換別的模型或微調位置：網址加 ?tune=1 會出現校正滑桿，調好後把數值抄回這裡。
     model: {
-        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour-exterior.glb?v=39'),  // 換同名模型時把 v 加 1
+        url: qs.get('model') === 'none' ? null : (qs.get('model') || 'assets/models/lamour-exterior.glb?v=44'),  // 換同名模型時把 v 加 1
         headingDeg: num('heading', 0),    // 模型轉向（從正北順時針，度）
         offsetEast: num('east', -34.21),  // 相對 site 座標往東平移（公尺，負值＝往西）
         offsetNorth: num('north', 9.29),  // 往北平移（公尺）
@@ -97,7 +97,8 @@ const POIS = [
     { cat: 'transport', icon: 'chip', name: '竹科園區', mode: 'car', min: 5, dist: '1.6 km', lat: 24.77354648796669, lng: 121.01402925107101 },
 
     { cat: 'school', icon: 'school', name: '關東國小', mode: 'car', min: 4, dist: '1 km', lat: 24.7841061, lng: 121.0215726 },
-    { cat: 'school', icon: 'school', name: '新科國中', mode: 'car', min: 4, dist: '850 m', lat: 24.7799093, lng: 121.0235902 },
+    { cat: 'school', icon: 'school', name: '科園國小', mode: 'car', min: 4, dist: '1.1 km', lat: 24.7818935, lng: 121.0123712 },
+    { cat: 'school', icon: 'school', name: '光武國中', mode: 'car', min: 4, dist: '900 m', lat: 24.78682952127125, lng: 121.01302339577504 },
     { cat: 'school', icon: 'school', name: '竹科實中', mode: 'car', min: 3, dist: '1 km', lat: 24.776878041631864, lng: 121.01705285556345 },
     { cat: 'school', icon: 'school', name: '知名私立學校預定地', mode: 'walk', min: 5, dist: '350 m', lat: 24.7813784, lng: 121.0194880 },
 

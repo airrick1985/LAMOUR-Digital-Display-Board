@@ -71,7 +71,7 @@ const garden = /* glsl */ `
 vec2 p = planXY(xsPosition);
 if (xsNight > 0. && p.y<6.5) {
     // Pools under the frontage trees, fading up the trunks into the canopy.
-    float h = max(0.,xsPosition.y+.064*p.x-.65);
+    float h = max(0.,xsPosition.y+.068*p.x+.24);
     // Plan centres of the seven LA-06 street trees, including the two new wells.
     vec2 trees[7] = vec2[7](vec2(3.44,.49),vec2(7.4,.04),vec2(11.25,-.35),
         vec2(20.14,-1.18),vec2(33.16,-1.05),vec2(40.98,-.65),vec2(45.09,-.21));
@@ -88,9 +88,12 @@ export function lightSurfaces(material, night) {
     const planted = material.alphaTest > 0 || name === 'Bark';
     if (!planted && !['Ivory ceramic', 'Stone reveal', 'Honed stone', 'Graphite tile',
         'Fluted spandrel', 'Graphite wall', 'Charcoal tile', 'Charcoal upright', 'Ivory course',
-        'Aluminium cladding', 'Granite promenade', 'Basalt', 'Pale granite', 'Planter granite',
-        'Court pavers', 'Ramp cladding', 'Pebble bed', 'Stone inlay'].includes(name)) return;
-    material.customProgramCacheKey = () => planted ? 'lamour-garden' : 'lamour-stone';
+        'Aluminium cladding', 'Granite promenade', 'Basalt', 'Planter granite', 'Ramp cladding', 'Pebble bed',
+        'Court pavers', 'Front pavers', 'Plaza pavers', 'Sidewalk pavers', 'Garden pavers', 'Dark inserts', 'Dark pavers',
+        'Driveway setts', 'Driveway accents', 'Entrance flagstone', 'Kerb concrete', 'Planter tile', 'Washed pebble',
+        'Monument stone', 'Panel stone', 'Pierced granite', 'Wall posts', 'Wall coping'].includes(name)) return;
+    const crown = name === 'Stone reveal';
+    material.customProgramCacheKey = () => planted ? 'lamour-garden' : crown ? 'lamour-crown' : 'lamour-stone';
     material.onBeforeCompile = (shader) => {
         shader.uniforms.xsNight = night;
         shader.vertexShader = 'varying vec3 xsPosition;\n' + shader.vertexShader.replace(
@@ -99,6 +102,9 @@ export function lightSurfaces(material, night) {
         shader.fragmentShader = 'uniform float xsNight; varying vec3 xsPosition;\n' + plan +
             shader.fragmentShader.replace('#include <opaque_fragment>',
                 (planted ? garden : masonry) + '\n#include <opaque_fragment>');
+        // Columns of the crown, lit from the roof terrace upwards.
+        if (crown) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= smoothstep(48.7,48.9,xsPosition.y)*exp(-.784*max(0.,xsPosition.y-50.5));');
     };
 }
 

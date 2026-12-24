@@ -1,5 +1,5 @@
 import * as THREE from '../assets/vendor/three/three.module.min.js';
-import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=9';
+import { balconyLights, lightSurfaces } from './exterior-lighting.js?v=11';
 
 // All reflection rays are in glTF metres (Y up, north -Z). The Google overlay
 // includes the view transform in its projection matrix, unlike a normal camera.
@@ -259,6 +259,7 @@ export function finishExterior(root, urls) {
     const bump = {
         'Honed stone': 0.32,
         'Ivory ceramic': 0.1,
+        'Stone reveal': 0.1,
         'Graphite tile': 0.27,
         'Fluted spandrel': 0.27,
         'Graphite wall': 0.27,
@@ -271,6 +272,15 @@ export function finishExterior(root, urls) {
         Basalt: 0.47,
         'Silver limestone': 0.32,
         'Play court': 0.09,
+        'Planter tile': 0.3,
+        'Washed pebble': 0.12,
+        'Front pavers': 0.2,
+        'Plaza pavers': 0.2,
+        'Sidewalk pavers': 0.2,
+        'Court pavers': 0.2,
+        'Driveway setts': 0.25,
+        'Monument stone': 0.12,
+        Flagstones: 0.25,
         Lawn: 0.31,
         Hedges: 0.29,
         Bark: 0.34,

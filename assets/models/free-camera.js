@@ -7,8 +7,9 @@ const bindings = {
 };
 const clamp = T.MathUtils.clamp;
 const floorMaterials = new Set([
-    'Pale granite', 'Paired stone inserts', 'Court pavers', 'Gate fan setts', 'Plaza setts',
-    'Stone inlay', 'Granite promenade', 'Motorcycle paving', 'Lawn', 'Timber slats', 'Gate paving', 'Play court', 'Basalt',
+    'Front pavers', 'Plaza pavers', 'Sidewalk pavers', 'Court pavers', 'Garden pavers', 'Dark inserts', 'Dark pavers',
+    'Driveway setts', 'Driveway accents', 'Scooter bays', 'Entrance flagstone', 'Flagstones', 'Washed pebble', 'Court deck',
+    'Deck planks', 'Rosette light', 'Rosette grey', 'Rosette dark', 'Granite promenade', 'Lawn', 'Gate paving', 'Play court', 'Basalt',
 ]);
 
 // The orbit state is kept by the viewer, so leaving flight restores even a
