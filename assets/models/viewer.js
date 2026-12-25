@@ -1023,7 +1023,7 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=45');
+        : await loader.loadAsync('./lamour-exterior.glb?v=46');
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
