@@ -305,6 +305,9 @@ const boomButton = document.querySelector('#boom');
 // The car ramp has a pair of arms that move together, the scooter lot has one.
 const gates = {};
 let boomTap;
+// The garden gates: the one beside the building has two leaves that move together, the one in the west has one.
+const doors = {};
+let model;
 const gateInView = () => gates[{ [garageView]: 'ramp', [motorcycleView]: 'motorcycle' }[focus]];
 function nearestGate() {
     const away = (gate) => gate.arms[0].mesh.position.distanceTo(cam.position);
@@ -333,15 +336,35 @@ function moveBarrier(ms) {
         for (const { mesh, axis } of gate.arms) mesh.quaternion.setFromAxisAngle(axis, eased * T.MathUtils.degToRad(88));
         moved = true;
     }
+    for (const door of Object.values(doors)) {
+        if (door.progress === Number(door.open)) continue;
+        const step = reducedMotion.matches ? 1 : Math.max(0, ms - door.lastMotion) / 1500;
+        door.lastMotion = ms;
+        door.progress = T.MathUtils.clamp(door.progress + (door.open ? step : -step), 0, 1);
+        const eased = door.progress * door.progress * (3 - 2 * door.progress);
+        // The path rises behind the gate, and the leaves with it.
+        for (const { mesh, swing, lift, foot } of door.leaves) {
+            mesh.rotation.y = eased * swing;
+            mesh.position.y = foot + eased * lift;
+        }
+        moved = true;
+    }
     if (!moved) return;
     r.shadowMap.needsUpdate = true;
     draw();
 }
-// The gate under the pointer, if nothing stands in front of it.
+function toggleDoor(door) {
+    door.open = !door.open;
+    door.lastMotion = performance.now();
+}
+// The barrier or door under the pointer, if nothing stands in front of it. Gives what a tap on it does.
 function hitsBarrier(e) {
     const owner = new Map();
     for (const gate of Object.values(gates))
-        for (const mesh of [...gate.arms.map((a) => a.mesh), ...gate.cabinets]) owner.set(mesh, gate);
+        for (const mesh of [...gate.arms.map((a) => a.mesh), ...gate.cabinets]) owner.set(mesh, () => toggleBarrier(gate));
+    for (const door of Object.values(doors))
+        for (const { mesh } of door.leaves)
+            for (const part of [mesh, ...mesh.children]) owner.set(part, () => toggleDoor(door));
     if (!owner.size) return null;
     const ray = new T.Raycaster();
     ray.setFromCamera({ x: 2 * e.clientX / innerWidth - 1, y: 1 - 2 * e.clientY / innerHeight }, cam);
@@ -349,7 +372,8 @@ function hitsBarrier(e) {
     if (!hit) return null;
     // Only test occlusion when the ray actually crosses the barrier.
     ray.far = hit.distance;
-    const front = ray.intersectObject(hit.object.parent)[0]?.distance ?? Infinity;
+    // Leaves are pictures on plain faces: a tap goes through them.
+    const front = ray.intersectObject(model).find((h) => !h.object.material.alphaTest)?.distance ?? Infinity;
     return front >= hit.distance - .01 ? owner.get(hit.object) : null;
 }
 
@@ -918,8 +942,8 @@ canvas.onpointerdown = (e) => {
 canvas.addEventListener('pointerup', (e) => {
     if (boomTap?.pointerId === e.pointerId) {
         boomTap = null;
-        const gate = hitsBarrier(e);
-        if (gate) toggleBarrier(gate);
+        const toggle = hitsBarrier(e);
+        if (toggle) toggle();
         else if (picker.open || section.on) {
             const hit = unitAt(e);
             if (hit && !(section.on && hit.id === chosen?.id)) picker.select(hit);
@@ -1023,7 +1047,8 @@ async function loadModel() {
     const data = document.getElementById('data');
     const gl = data
         ? await loader.parseAsync(Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0)).buffer, '')
-        : await loader.loadAsync('./lamour-exterior.glb?v=46');
+        : await loader.loadAsync('./lamour-exterior.glb?v=48');
+    const panes = [];
     gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
@@ -1036,13 +1061,30 @@ async function loadModel() {
                 gate.arms.push({ mesh: o, axis: plan(...m.userData.boomDirection, 0).cross(cam.up).normalize() });
             } else gate.cabinets.push(o);
         }
+        if (m.userData.door) {
+            const door = (doors[m.userData.door] ??= { leaves: [], open: false, progress: 0, lastMotion: 0 });
+            const pivot = plan(...m.userData.doorPivot);
+            o.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
+            o.position.copy(pivot);
+            door.leaves.push({ mesh: o, swing: T.MathUtils.degToRad(m.userData.doorSwing), lift: m.userData.doorLift, foot: pivot.y });
+            // Taps between the bars count too: a pane that is never drawn fills the leaf.
+            const { x, y, z } = plan(...m.userData.doorFar).sub(pivot);
+            const pane = new T.BufferGeometry().setFromPoints([[0, 0, 0], [x, 0, z], [x, y, z], [0, y, 0]].map((p) => new T.Vector3(...p)));
+            pane.setIndex([0, 1, 2, 0, 2, 3]);
+            panes.push([o, new T.Mesh(pane, new T.MeshBasicMaterial({ side: T.DoubleSide }))]);
+        }
         if (m.userData.lamourGlow)
             lights.push([m, m.emissive.clone(), new T.Color().fromArray(m.userData.lamourGlow)]);
     });
+    model = gl.scene;
     siteBounds.setFromObject(gl.scene);
     sc.add(gl.scene);
     exterior = finishExterior(gl.scene, { sky: backdrop });
     await exterior.ready;
+    for (const [leaf, pane] of panes) {
+        pane.visible = false;
+        leaf.add(pane);
+    }
 
     if (window.frameElement?.dataset.night === 'true') controls.setMinute(1200);
     illuminate(solar);
